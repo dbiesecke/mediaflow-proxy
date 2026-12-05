@@ -19,6 +19,7 @@ The API uses case-sensitive provider names, such as `VidFast` and `Voe`.
 | `FileLions` | |
 | `FileMoon` | |
 | `FireStream` | `firestream.to`, `firestream.site`, and `frstream.life` watch or embed URLs |
+| `Vidsonic` | `vidsonic.net/e/<id>` embed URLs |
 | `Gupload` | GUpload player config for `.site`, `.xyz`, and `.io`. The URL generator defaults to HLS. MP4 requests require an MP4 source. |
 | `LiveTV` | |
 | `LuluStream` | |
