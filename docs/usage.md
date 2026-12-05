@@ -9,6 +9,8 @@ docker run --rm -p 8888:8888 -e API_PASSWORD ghcr.io/dbiesecke/mediaflow-proxy:l
 
 GitHub Actions publishes one image for Linux AMD64 and ARM64. Builds from `main` update `latest`. Each build adds a `sha-<commit>` tag, and a published GitHub release adds its release tag.
 
+For a versioned deployment, run `docker pull ghcr.io/dbiesecke/mediaflow-proxy:2.4.1` and use that tag in your `docker run` or Compose configuration. The [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.1) identifies the source revision.
+
 [Docker workflow](https://github.com/dbiesecke/mediaflow-proxy/actions/workflows/main.yml) · [Container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy)
 
 Start the local development server with Python 3.13 and the locked dependencies:
