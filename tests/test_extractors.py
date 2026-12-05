@@ -12,11 +12,12 @@ import base64
 from itertools import cycle
 import json
 import os
+from unittest.mock import AsyncMock
 
 import aiohttp
 import pytest
 
-from mediaflow_proxy.extractors.base import HttpResponse
+from mediaflow_proxy.extractors.base import ExtractorError, HttpResponse
 from mediaflow_proxy.extractors.factory import ExtractorFactory
 from mediaflow_proxy.extractors.gupload import GuploadExtractor
 
@@ -42,6 +43,7 @@ ALL_EXTRACTORS = [
     "Vavoo",
     "Vidmoly",
     "Vidoza",
+    "Vinovo",
     "VixCloud",
     "Voe",
 ]
@@ -58,6 +60,34 @@ VALID_ENDPOINTS = [
 EPHEMERAL_URL_EXTRACTORS = [
     "Vavoo",  # web-vod links are single-use
 ]
+
+
+@pytest.mark.parametrize("cdn", ["https://fs-demo.vincdn.net", "https://fs-demo.vincdn.net.invalid"])
+async def test_vinovo_watch_url(monkeypatch, cdn):
+    embed = "https://vinovo.to/e/demo123"
+    extractor = ExtractorFactory.get_extractor("Vinovo", {})
+    player = f'<meta name="token" content="page-token"><video id="video" data-base="{cdn}"></video>'
+    request = AsyncMock(
+        side_effect=[
+            HttpResponse(200, {"Set-Cookie": "PHPSESSID=session123; Path=/; Secure"}, player, b"", embed),
+            HttpResponse(200, {}, '{"token":"demo123%2Fsignature%2F1234"}', b"", f"{embed}/api"),
+        ]
+    )
+    monkeypatch.setattr(extractor, "_make_request", request)
+
+    if cdn.endswith(".invalid"):
+        with pytest.raises(ExtractorError, match="invalid player configuration"):
+            await extractor.extract("https://vinovo.to/d/demo123")
+        request.assert_awaited_once_with(embed, allow_redirects=False)
+    else:
+        result = await extractor.extract("https://vinovo.to/d/demo123")
+        assert result["destination_url"] == f"{cdn}/stream/demo123/signature/1234"
+        assert result["mediaflow_endpoint"] == "proxy_stream_endpoint"
+        assert "cookie" not in result["request_headers"]
+        request.assert_any_await(embed, allow_redirects=False)
+        assert request.await_args.args == ("https://vinovo.to/api/file/url/demo123",)
+        assert request.await_args.kwargs["data"] == {"recaptcha": "", "token": "page-token"}
+        assert request.await_args.kwargs["headers"]["cookie"] == "PHPSESSID=session123"
 
 
 def get_test_url(extractor_name: str) -> str | None:

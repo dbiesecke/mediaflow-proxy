@@ -575,6 +575,7 @@
                             <option value="Gupload">Gupload</option>
                             <option value="Veev">Veev</option>
                             <option value="VidHide">VidHide</option>
+                            <option value="Vinovo">Vinovo</option>
                             <option value="Vixeo">Vixeo</option>
                             <option value="LiveTV">LiveTV</option>
                             <option value="LuluStream">LuluStream</option>
@@ -2354,7 +2355,7 @@
             const host = document.getElementById('extractor-host').value;
             const extensionSelect = document.getElementById('extractor-extension');
             
-            if (host === 'Veev' && ['', 'm3u8'].includes(extensionSelect.value)) {
+            if (['Veev', 'Vinovo'].includes(host) && ['', 'm3u8'].includes(extensionSelect.value)) {
                 extensionSelect.value = 'mp4';
                 return;
             }

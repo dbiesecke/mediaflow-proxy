@@ -37,6 +37,7 @@ The API uses case-sensitive provider names, such as `VidFast` and `Voe`.
 | `VidHide` | `moflix-stream.click` embeds, HLS |
 | `Vidmoly` | |
 | `Vidoza` | |
+| `Vinovo` | `vinovo.to` watch (`/d/<id>`) and embed (`/e/<id>`) links, MP4 |
 | `VixCloud` | |
 | `Vixeo` | `vixeo.io` embeds, HLS or MP4 according to player config |
 | `Voe` | |

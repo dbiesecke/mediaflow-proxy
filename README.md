@@ -22,7 +22,7 @@ docker run -p 8888:8888 -e API_PASSWORD=your_password mhdzumair/mediaflow-proxy
 - Xtream Codes API proxy, Acestream, Telegram (MTProto) streaming  
 - Optional GPU transcoding (fMP4 H.264/AAC), pre-buffering, segment skip, stream transformers  
 - Redis-backed rate limiting, encrypted URL generation, reverse-proxy–friendly forwarded headers
-- Video extractors for FireStream, Veev, GUpload, VOE, Vixeo, and VidHide on `moflix-stream.click`. The URL generator defaults to HLS for GUpload.
+- Video extractors for FireStream, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
 
 ## Docs and source
 

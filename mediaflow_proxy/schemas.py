@@ -319,6 +319,7 @@ class ExtractorURLParams(GenericParams):
         "FireStream",
         "Veev",
         "VidHide",
+        "Vinovo",
         "Vixeo",
     ] = Field(..., description="The host to extract the URL from.")
     destination: Annotated[str, Field(description="The URL of the stream.", alias="d")]
