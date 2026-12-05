@@ -27,7 +27,6 @@ from mediaflow_proxy.extractors.voe import VoeExtractor
 from mediaflow_proxy.extractors.vidfast import VidFastExtractor
 from mediaflow_proxy.extractors.streamhg import StreamHGExtractor
 from mediaflow_proxy.extractors.firestream import FireStreamExtractor
-from mediaflow_proxy.extractors.flyfile import FlyFileExtractor
 from mediaflow_proxy.extractors.vidsonic import VidsonicExtractor
 from mediaflow_proxy.extractors.veev import VeevExtractor
 from mediaflow_proxy.extractors.vidhide import VidHideExtractor
@@ -65,7 +64,6 @@ class ExtractorFactory:
         "VidFast": VidFastExtractor,
         "StreamHG": StreamHGExtractor,
         "FireStream": FireStreamExtractor,
-        "FlyFile": FlyFileExtractor,
         "Vidsonic": VidsonicExtractor,
         "Veev": VeevExtractor,
         "VidHide": VidHideExtractor,

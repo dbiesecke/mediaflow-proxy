@@ -24,7 +24,7 @@ For a versioned deployment, use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.1`. See t
 - Xtream Codes API proxy, Acestream, Telegram (MTProto) streaming  
 - Optional GPU transcoding (fMP4 H.264/AAC), pre-buffering, segment skip, stream transformers  
 - Redis-backed rate limiting, encrypted URL generation, reverse-proxy–friendly forwarded headers
-- Video extractors for FireStream, FlyFile, Vidsonic, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
+- Video extractors for FireStream, Vidsonic, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
 
 ## Docs and source
 
