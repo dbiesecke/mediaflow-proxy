@@ -1,5 +1,16 @@
 # MediaFlow Proxy usage
 
+## Run with Docker
+
+```bash
+export API_PASSWORD='replace-with-a-strong-password'
+docker run --rm -p 8888:8888 -e API_PASSWORD ghcr.io/dbiesecke/mediaflow-proxy:latest
+```
+
+GitHub Actions publishes one image for Linux AMD64 and ARM64. Builds from `main` update `latest`. Each build adds a `sha-<commit>` tag, and a published GitHub release adds its release tag.
+
+[Docker workflow](https://github.com/dbiesecke/mediaflow-proxy/actions/workflows/main.yml) · [Container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy)
+
 Start the local development server with Python 3.13 and the locked dependencies:
 
 ```bash
