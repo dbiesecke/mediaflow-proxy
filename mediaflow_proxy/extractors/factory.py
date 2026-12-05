@@ -29,6 +29,7 @@ from mediaflow_proxy.extractors.streamhg import StreamHGExtractor
 from mediaflow_proxy.extractors.firestream import FireStreamExtractor
 from mediaflow_proxy.extractors.veev import VeevExtractor
 from mediaflow_proxy.extractors.vidhide import VidHideExtractor
+from mediaflow_proxy.extractors.vinovo import VinovoExtractor
 from mediaflow_proxy.extractors.vixeo import VixeoExtractor
 
 
@@ -64,6 +65,7 @@ class ExtractorFactory:
         "FireStream": FireStreamExtractor,
         "Veev": VeevExtractor,
         "VidHide": VidHideExtractor,
+        "Vinovo": VinovoExtractor,
         "Vixeo": VixeoExtractor,
     }
 
