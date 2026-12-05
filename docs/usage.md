@@ -40,6 +40,8 @@ Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy ro
 | Provider | Playback route |
 |----------|----------------|
 | FireStream | Use `/extractor/video` for watch and embed links. The player response determines HLS or MP4. |
+| FlyFile | Use `/extractor/video.m3u8` with `flyfile.app/v/<id>` for files with public HLS playback. |
+| Vidsonic | Use `/extractor/video` with `vidsonic.net/e/<id>` to follow the player format. |
 | Veev | Use `/extractor/video.mp4`. Keep extraction and media requests on the same egress IP. |
 | GUpload | The URL generator defaults to HLS via `/extractor/video.m3u8`. Use `/extractor/video` to follow the source format or select `.mp4` explicitly for an MP4 source. |
 | VOE | Use `/extractor/video.m3u8` or the generic extractor route. |

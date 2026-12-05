@@ -44,6 +44,8 @@ ALL_EXTRACTORS = [
     "Vidmoly",
     "Vidoza",
     "Vinovo",
+    "FlyFile",
+    "Vidsonic",
     "VixCloud",
     "Voe",
 ]
