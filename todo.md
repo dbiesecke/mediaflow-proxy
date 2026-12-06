@@ -1,4 +1,6 @@
 # Extractor follow-up
+- [ ] Complete live playback verification for `sx` with Vidoza and Vidmoly. On 2026-12-06, `ffprobe` with the documented Chrome 120 User-Agent confirmed HLS, H.264 and AAC through MediaFlow for Dexter: Wiedererwachen S01E05. Six additional episode pages offered no named Vidoza or Vidmoly entry.
+
 
 - [x] Verify Veev playback with a current control source. On 2026-11-22, the local extractor fetched both embeds and player API responses through the production MediaFlow forward proxy with HTTP 200. A 4 KiB MP4 Range request through the same proxy timed out for `gbuvtpsv9qwr` and returned HTTP 502 for `hlwsssm6y9ir`.
   A second production check used 512-byte ranges through both the signed stream route and the forward proxy. Both timed out for `gbuvtpsv9qwr` and returned 502 with an upstream connection error for `hlwsssm6y9ir`. URL signing returned HTTP 200 throughout. The Star City control [6o43pm6p3mse](https://veev.to/e/6o43pm6p3mse) returned HTTP 206, 512 bytes and a valid MP4 signature through the same instance.

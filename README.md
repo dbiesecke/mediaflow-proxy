@@ -23,6 +23,7 @@ docker run -p 8888:8888 -e API_PASSWORD=your_password mhdzumair/mediaflow-proxy
 - Optional GPU transcoding (fMP4 H.264/AAC), pre-buffering, segment skip, stream transformers  
 - Redis-backed rate limiting, encrypted URL generation, reverse-proxy–friendly forwarded headers
 - Video extractors for FireStream, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
+- SerienStream episode URLs via `host=sx`, with VOE first and same-language fallback to Vidoza or Vidmoly. See the [episode and ffprobe examples](docs/usage.md#resolve-a-serienstream-episode).
 
 ## Docs and source
 

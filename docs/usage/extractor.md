@@ -41,6 +41,7 @@ The API uses case-sensitive provider names, such as `VidFast` and `Voe`.
 | `VixCloud` | |
 | `Vixeo` | `vixeo.io` embeds, HLS or MP4 according to player config |
 | `Voe` | |
+| `sx` | SerienStream episodes. VOE first, then Vidoza or Vidmoly in the same language. Streamtape and Doodstream/PlayMogo are blocked. Use `extra_params` to select a supported hoster. |
 
 ### Endpoints
 

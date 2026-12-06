@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Dict, Optional, Any
+from typing import Dict, Optional, Any, TYPE_CHECKING
 from urllib.parse import urlparse
 
 import asyncio
@@ -11,6 +11,9 @@ import logging
 from mediaflow_proxy.configs import settings
 from mediaflow_proxy.utils.http_client import create_aiohttp_session, _ensure_routing_initialized, get_routing_config
 from mediaflow_proxy.utils.http_utils import DownloadError
+
+if TYPE_CHECKING:
+    from mediaflow_proxy.extractors.public_player import PublicPlayer
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +65,7 @@ class BaseExtractor(ABC):
             "user-agent": settings.user_agent,
         }
         self.mediaflow_endpoint = "proxy_stream_endpoint"
+        self.public_player: PublicPlayer | None = None
         # merge incoming headers (e.g. Accept-Language / Referer) with default base headers
         self.base_headers.update(request_headers or {})
 
@@ -120,6 +124,9 @@ class BaseExtractor(ABC):
         request_headers = self.base_headers.copy()
         if headers:
             request_headers.update(headers)
+
+        if self.public_player is not None:
+            return await self.public_player.request(url, method, request_headers, **kwargs)
 
         timeout_val = timeout or 15.0
 
