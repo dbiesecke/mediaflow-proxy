@@ -1,4 +1,6 @@
 import copy
+import hashlib
+import json
 import logging
 from typing import Annotated
 
@@ -7,6 +9,7 @@ from fastapi.responses import RedirectResponse
 
 from mediaflow_proxy.configs import settings
 from mediaflow_proxy.extractors.base import ExtractorError
+from mediaflow_proxy.extractors.direct_playback import can_redirect_direct, safe_direct_destination
 from mediaflow_proxy.extractors.factory import ExtractorFactory
 from mediaflow_proxy.extractors.sx import is_sx_episode
 from mediaflow_proxy.schemas import ExtractorURLParams
@@ -37,19 +40,18 @@ _REFRESH_COOLDOWN = 120
 _NO_BACKGROUND_REFRESH_HOSTS = frozenset(
     {
         "Vidoza",
+        "Aniworld",  # May select Vidoza.
         "sx",  # Can select Vidoza, whose stream may be invalidated by a refresh.
         # Add other hosts here that generate unique per-extraction URLs
     }
 )
 
 
-async def refresh_extractor_cache(
-    cache_key: str, extractor_params: ExtractorURLParams, proxy_headers: ProxyRequestHeaders
-):
+async def refresh_extractor_cache(cache_key: str, extractor_params: ExtractorURLParams, extraction_headers: dict):
     """Asynchronously refreshes the extractor cache in the background."""
     try:
         logger.info("Background cache refresh started for %s", extractor_params.host)
-        extractor = ExtractorFactory.get_extractor(extractor_params.host, proxy_headers.request)
+        extractor = ExtractorFactory.get_extractor(extractor_params.host, extraction_headers)
         response = await extractor.extract(extractor_params.destination, **extractor_params.extra_params)
         await set_cache_extractor_result(cache_key, response)
         logger.info("Background cache refresh completed for %s", extractor_params.host)
@@ -95,17 +97,22 @@ async def _extract_url_impl(
         if extractor_params.host == "Voe" and is_sx_episode(processed_destination):
             extractor_params.host = "sx"
             extractor_params.extra_params = {"provider": "Voe"}
-        is_sx = extractor_params.host == "sx"
+        is_episode = extractor_params.host in {"sx", "Aniworld"}
         extra_params = extractor_params.extra_params
-        extraction_headers = proxy_headers.request
-        if is_sx:
+        extraction_headers = {k: v for k, v in proxy_headers.request.items() if k not in {"range", "if-range"}}
+        if is_episode:
             extra_params = {**extra_params, "extension": ext}
             extraction_headers = {"user-agent": proxy_headers.request.get("user-agent", settings.user_agent)}
 
-        cache_key = f"{extractor_params.host}_{extractor_params.model_dump_json()}"
-        if is_sx:
-            # Discard earlier sx results that may point to a now-blocked provider.
-            cache_key = f"sx:v2:{cache_key}_{ext}_{extraction_headers['user-agent']}"
+        cache_input = json.dumps(
+            [
+                extractor_params.model_dump(exclude={"redirect_stream", "max_res", "no_proxy"}),
+                extra_params,
+                extraction_headers,
+            ],
+            sort_keys=True,
+        )
+        cache_key = f"extractor:v3:{hashlib.sha256(cache_input.encode()).hexdigest()}"
 
         # Extractor results are resolved via the pod's outgoing IP and may not
         # be valid when served from a different pod.  Namespace the cache and
@@ -129,7 +136,7 @@ async def _extract_url_impl(
                 cooldown_key = f"extractor_refresh:{instance_cache_key}"
                 if await redis_utils.check_and_set_cooldown(cooldown_key, _REFRESH_COOLDOWN):
                     background_tasks.add_task(
-                        refresh_extractor_cache, instance_cache_key, extractor_params, proxy_headers
+                        refresh_extractor_cache, instance_cache_key, extractor_params, extraction_headers
                     )
             else:
                 logger.debug(f"Skipping background refresh for {extractor_params.host} (unique CDN URLs)")
@@ -178,12 +185,13 @@ async def _extract_url_impl(
         response = copy.deepcopy(response)
 
         # Preserve the Referer selected by the player across cache hits and redirects.
-        playback_headers = response.setdefault("request_headers", {})
-        if not is_sx:
-            voe_referer = playback_headers.get("referer") if extractor_params.host == "Voe" else None
+        playback_headers = {k.lower(): v for k, v in response.get("request_headers", {}).items()}
+        if not is_episode:
+            referer = playback_headers.get("referer")
             playback_headers.update(proxy_headers.request)
-            if voe_referer:
-                playback_headers["referer"] = voe_referer
+            if referer:
+                playback_headers["referer"] = referer
+        response["request_headers"] = playback_headers
         endpoint = response.pop("mediaflow_endpoint")
         if extractor_params.host == "Gupload" and ext == "mp4" and endpoint != "proxy_stream_endpoint":
             raise HTTPException(status_code=400, detail="GUpload: this player exposes HLS only")
@@ -204,6 +212,38 @@ async def _extract_url_impl(
             response["query_params"]["force_playlist_proxy"] = "1"
 
         if extractor_params.redirect_stream:
+            destination = response["destination_url"]
+            redirect_headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+            proxy_options = set(response["query_params"]) - {"api_password", "max_res", "no_proxy"}
+            explicit_headers = any(key.lower().startswith(("h_", "r_", "rp_")) for key in request.query_params)
+            max_res = extractor_params.max_res or str(response["query_params"].get("max_res", "")).lower() in {
+                "true",
+                "1",
+                "yes",
+                "on",
+                "y",
+                "t",
+            }
+            if (
+                not proxy_options
+                and not (max_res and endpoint == "hls_manifest_proxy")
+                and not explicit_headers
+                and not (proxy_headers.response or proxy_headers.propagate or proxy_headers.remove)
+                and not any(
+                    response.get(key)
+                    for key in (
+                        "stream_transformer",
+                        "propagate_response_headers",
+                        "remove_response_headers",
+                        "expiration",
+                        "ip",
+                        "filename",
+                    )
+                )
+                and safe_direct_destination(destination)
+                and await can_redirect_direct(destination, endpoint)
+            ):
+                return RedirectResponse(url=destination, status_code=302, headers=redirect_headers)
             encode_args = {
                 key: response[key]
                 for key in (
@@ -225,48 +265,58 @@ async def _extract_url_impl(
             if encryption_handler:
                 encode_args["query_params"]["api_password"] = settings.api_password
                 encode_args["encryption_handler"] = encryption_handler
+            if proxy_headers.propagate:
+                encode_args["propagate_response_headers"] = {
+                    **encode_args.get("propagate_response_headers", {}),
+                    **proxy_headers.propagate,
+                }
+            if proxy_headers.remove:
+                encode_args["remove_response_headers"] = list(
+                    dict.fromkeys([*encode_args.get("remove_response_headers", []), *proxy_headers.remove])
+                )
             stream_url = encode_mediaflow_proxy_url(
                 **encode_args,
                 response_headers=proxy_headers.response,
             )
-            return RedirectResponse(url=stream_url, status_code=302)
+            return RedirectResponse(url=stream_url, status_code=302, headers=redirect_headers)
 
         return response
 
     except HTTPException:
         raise
     except DownloadError as e:
-        logger.error(f"Extraction failed: {str(e)}")
+        logger.warning("Extraction failed for %s (%s)", extractor_params.host, type(e).__name__)
         raise HTTPException(status_code=e.status_code, detail=str(e))
     except ExtractorError as e:
-        logger.error(f"Extraction failed: {str(e)}")
+        logger.warning("Extraction failed for %s (%s)", extractor_params.host, type(e).__name__)
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.exception(f"Extraction failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
+        logger.error("Extraction failed for %s (%s)", extractor_params.host, type(e).__name__)
+        raise HTTPException(status_code=500, detail="Extraction failed")
 
 
-@extractor_router.head("/video")
-@extractor_router.get("/video")
+EXTRACTOR_RESPONSES = {
+    302: {
+        "description": "Redirect to verified direct media or a MediaFlow playback URL.",
+        "headers": {"Location": {"schema": {"type": "string", "format": "uri"}}},
+    }
+}
+
+
+@extractor_router.head("/video", responses=EXTRACTOR_RESPONSES)
+@extractor_router.get("/video", responses=EXTRACTOR_RESPONSES)
 async def extract_url(
     extractor_params: Annotated[ExtractorURLParams, Query()],
     request: Request,
     background_tasks: BackgroundTasks,
     proxy_headers: Annotated[ProxyRequestHeaders, Depends(get_proxy_headers)],
 ):
-    """
-    Extract clean links from various video hosting services.
-
-    This is the base endpoint without extension. For better player compatibility
-    (especially ExoPlayer), use the extension variants:
-    - /extractor/video.m3u8 for HLS streams
-    - /extractor/video.mp4 for MP4 streams
-    """
+    """Resolve a supported embed or episode. Return extractor metadata or a playback redirect."""
     return await _extract_url_impl(extractor_params, request, background_tasks, proxy_headers)
 
 
-@extractor_router.head("/video.{ext}")
-@extractor_router.get("/video.{ext}")
+@extractor_router.head("/video.{ext}", responses=EXTRACTOR_RESPONSES)
+@extractor_router.get("/video.{ext}", responses=EXTRACTOR_RESPONSES)
 async def extract_url_with_extension(
     ext: str,
     extractor_params: Annotated[ExtractorURLParams, Query()],
@@ -274,27 +324,7 @@ async def extract_url_with_extension(
     background_tasks: BackgroundTasks,
     proxy_headers: Annotated[ProxyRequestHeaders, Depends(get_proxy_headers)],
 ):
-    """
-    Extract clean links with file extension hint for player compatibility.
-
-    The extension in the URL helps players like ExoPlayer detect the content type
-    without needing to follow redirects or inspect headers. This is especially
-    important for HLS streams where ExoPlayer needs .m3u8 in the URL to use
-    HlsMediaSource instead of ProgressiveMediaSource.
-
-    Supported extensions:
-    - .m3u8, .m3u - HLS playlists (application/vnd.apple.mpegurl)
-    - .mp4 - MP4 video (video/mp4)
-    - .mkv - Matroska video (video/x-matroska)
-    - .ts - MPEG-TS (video/mp2t)
-    - .avi - AVI video (video/x-msvideo)
-    - .webm - WebM video (video/webm)
-
-    Example:
-        /extractor/video.m3u8?host=TurboVidPlay&d=...&redirect_stream=true
-
-    This URL clearly indicates HLS content, making ExoPlayer use the correct source.
-    """
+    """Resolve an embed or episode with a file extension for player compatibility. AniWorld accepts .m3u8, .m3u and .mp4."""
     ext_lower = ext.lower()
     if ext_lower not in EXTRACTOR_EXT_CONTENT_TYPES:
         raise HTTPException(

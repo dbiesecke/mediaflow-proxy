@@ -35,7 +35,11 @@ class VidmolyExtractor(BaseExtractor):
             headers["Cookie"] = f"cf_turnstile_demo_pass_{embed_id}=1"
 
         # --- Fetch embed page ---
-        response = await self._make_request(url, headers=headers)
+        embed_headers = headers
+        if self.public_player is not None and self.base_headers.get("referer"):
+            embed_headers = {**headers, "Referer": self.base_headers["referer"]}
+        response = await self._make_request(url, headers=embed_headers)
+        headers["Referer"] = response.url
         html = response.text
 
         # --- Extract master m3u8 ---
@@ -45,7 +49,7 @@ class VidmolyExtractor(BaseExtractor):
 
         master_url = match.group(1)
         if not master_url.startswith("http"):
-            master_url = urljoin(url, master_url)
+            master_url = urljoin(response.url, master_url)
 
         # --- Validate stream ---
         try:

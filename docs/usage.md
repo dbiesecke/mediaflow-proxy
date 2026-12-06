@@ -9,7 +9,7 @@ docker run --rm -p 8888:8888 -e API_PASSWORD ghcr.io/dbiesecke/mediaflow-proxy:l
 
 GitHub Actions publishes one image for Linux AMD64 and ARM64. Builds from `main` update `latest`. Each build adds a `sha-<commit>` tag, and a published GitHub release adds its release tag.
 
-For a versioned deployment, run `docker pull ghcr.io/dbiesecke/mediaflow-proxy:2.4.2` and use that tag in your `docker run` or Compose configuration. The [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.2) identifies the source revision.
+For a versioned deployment, run `docker pull ghcr.io/dbiesecke/mediaflow-proxy:2.4.2` and use that tag in your `docker run` or Compose configuration. The [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.2) identifies the source revision. The extractor changes are in [source tag 2.4.3](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.3).
 
 [Docker workflow](https://github.com/dbiesecke/mediaflow-proxy/actions/workflows/main.yml) · [Container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy)
 
@@ -43,7 +43,7 @@ curl --get 'http://127.0.0.1:8888/extractor/video' \
   --data-urlencode 'd=https://firestream.to/e/example'
 ```
 
-Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy route. This also applies to URLs ending in `/extractor/video.m3u8`, which return JSON metadata by default. When `API_PASSWORD` is configured, the redirect carries an encrypted playback token. Treat that token as a credential. Use [URL generation](usage/url-params-and-encoding.md#generating-urls) when playback needs a specific expiry or IP binding.
+Add `--data-urlencode 'redirect_stream=true'` for a 302 to verified direct media or to MediaFlow. Direct playback is checked from the server with a short timeout and without provider headers. MediaFlow handles header overrides, HLS resolution selection, and streams whose direct playback cannot be verified. With `API_PASSWORD` configured, the proxy redirect carries an encrypted playback token. The default response is JSON. See the [Extractor OpenAPI 3.1.1 contract](../openapi.yaml) and [URL generation](usage/url-params-and-encoding.md#generating-urls) for expiry or IP binding.
 
 | Provider | Playback route |
 |----------|----------------|
@@ -52,15 +52,31 @@ Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy ro
 | Veev | Use `/extractor/video.mp4`. Keep extraction and media requests on the same egress IP. |
 | GUpload | The URL generator defaults to HLS via `/extractor/video.m3u8`. Use `/extractor/video` to follow the source format or select `.mp4` explicitly for an MP4 source. |
 | VOE | Use `/extractor/video.m3u8` or the generic extractor route. |
+| AniWorld | Use `host=Aniworld` and a concrete episode URL. |
 | SerienStream | Use `host=sx` and `/extractor/video` to follow the selected hoster's format. |
 | Vinovo | Use `/extractor/video.mp4` with `vinovo.to/d/<id>` or `vinovo.to/e/<id>`. Read `destination_url` for direct MP4 access. |
 | Vixeo | Use `/extractor/video`. The embed declares the media format. |
 | VidHide on `moflix-stream.click` | Use `/extractor/video.m3u8`. The proxy removes the PNG wrapper from MPEG-TS segments. |
 | FileMoon-compatible `moflix-stream.link` | Pass `host=FileMoon` for the `/e/<id>` player. |
 
-For a playback check, follow the redirect and request a small byte range for MP4. Confirm the content type and MP4 signature. For HLS, confirm `#EXTM3U`, follow any variant playlist and check a segment. An extractor 302 establishes that it returned a signed proxy URL. A separate media request establishes whether the CDN delivered bytes.
+For a playback check, follow the redirect and request a small byte range for MP4. Confirm the content type and MP4 signature. For HLS, confirm `#EXTM3U`, follow any variant playlist and check a segment. Check the destination type and verify media bytes from the playback client. A server-side probe cannot establish reachability from the client IP.
 
 A hoster or player API HTTP 404 can indicate an unavailable video. Preserve the stage when recording 403, 502, TLS or timeout results. A signing failure occurs before the proxy can fetch the target. Keep query credentials and playback tokens out of logs and shared reports.
+
+## Resolve an AniWorld episode
+
+Use `host=Aniworld` with `/anime/<slug>/staffel-N/episode-N` or the legacy `/anime/stream/<slug>/staffel-N/episode-N` path. Series and season pages do not identify a playable episode. MediaFlow tries German Dub before German Sub and supports VOE, Vidmoly, FileMoon and Vidoza when listed by the episode.
+
+```bash
+curl -sS -G 'http://localhost:8888/extractor/video' \
+  -H 'api_password: YOUR_PASSWORD' \
+  --data-urlencode 'host=Aniworld' \
+  --data-urlencode 'd=https://aniworld.to/anime/stream/dororo/staffel-1/episode-5' \
+  --data-urlencode 'redirect_stream=true' \
+  --data-urlencode 'max_res=true'
+```
+
+Use `-i` to inspect the redirect. In a separate request, follow the returned Location without the original password header. Keep signed playback URLs private. Set `extra_params={"provider":"Voe"}` to select a specific hoster.
 
 ## Resolve a SerienStream episode
 
@@ -75,7 +91,7 @@ curl --silent --show-error --get 'http://127.0.0.1:8888/extractor/video' \
   --data-urlencode "d=$episode"
 ```
 
-Add `--data-urlencode 'extra_params={"provider":"Vidoza"}'` to require Vidoza when an episode lists it. On `/extractor/video.m3u8` and `/extractor/video.mp4` MediaFlow filters the selection to that format. Add `redirect_stream=true` to get the MediaFlow playback redirect. Interactive challenges appear as extractor errors. The `sx` player requests use direct HTTPS with public-address checks, including on redirects.
+Add `--data-urlencode 'extra_params={"provider":"Vidoza"}'` to require Vidoza when an episode lists it. On `/extractor/video.m3u8` and `/extractor/video.mp4` MediaFlow filters the selection to that format. Add `redirect_stream=true` to get a playback redirect. Interactive challenges appear as extractor errors. The `sx` player requests use direct HTTPS with public-address checks, including on redirects.
 
 For an existing VOE mirror embed, use `host=Voe` with `h_referer` set to the episode page. `host=Voe` also accepts the episode itself and selects VOE explicitly.
 
@@ -121,4 +137,4 @@ ffprobe -v error -rw_timeout 10000000 -user_agent "$user_agent" \
   -of json -i "$stream_url"
 ```
 
-If the client cannot reach the CDN directly, use the same extractor URL with `redirect_stream=true` to reach the MP4 through MediaFlow.
+If the client cannot reach the CDN directly, use [URL generation](usage/url-params-and-encoding.md#generating-urls) with the extracted destination and request headers to create a `/proxy/stream` playback URL.

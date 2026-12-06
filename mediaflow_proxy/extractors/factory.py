@@ -33,6 +33,7 @@ from mediaflow_proxy.extractors.vidhide import VidHideExtractor
 from mediaflow_proxy.extractors.vinovo import VinovoExtractor
 from mediaflow_proxy.extractors.vixeo import VixeoExtractor
 from mediaflow_proxy.extractors.sx import SxExtractor
+from mediaflow_proxy.extractors.aniworld import AniWorldExtractor
 
 
 class ExtractorFactory:
@@ -62,6 +63,7 @@ class ExtractorFactory:
         "Fastream": FastreamExtractor,
         "Voe": VoeExtractor,
         "sx": SxExtractor,
+        "Aniworld": AniWorldExtractor,
         "Sportsonline": SportsonlineExtractor,
         "VidFast": VidFastExtractor,
         "StreamHG": StreamHGExtractor,

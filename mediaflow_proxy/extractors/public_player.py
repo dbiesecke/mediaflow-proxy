@@ -75,7 +75,9 @@ class PublicPlayer:
             raise ExtractorError(f"Player host {host} is blocked for sx")
         return host
 
-    async def request(self, url, method="GET", headers=None, *, allow_redirects=True, **kwargs) -> HttpResponse:
+    async def request(
+        self, url, method="GET", headers=None, *, allow_redirects=True, prefix_bytes: int | None = None, **kwargs
+    ) -> HttpResponse:
         headers = {
             key.lower(): value for key, value in (headers or {}).items() if key.lower() not in {"cookie", "host"}
         }
@@ -93,6 +95,9 @@ class PublicPlayer:
                     if allow_redirects and location and result.status in {301, 302, 303, 307, 308}:
                         url = player_urljoin(str(result.url), location)
                         continue
+                    if prefix_bytes is not None:
+                        content = await result.content.readexactly(prefix_bytes)
+                        return HttpResponse(result.status, dict(result.headers), "", content, str(result.url))
                     body = bytearray()
                     async for chunk in result.content.iter_chunked(65536):
                         body.extend(chunk)
@@ -106,6 +111,6 @@ class PublicPlayer:
                         content,
                         str(result.url),
                     )
-            except (aiohttp.ClientError, OSError, asyncio.TimeoutError) as exc:
+            except (aiohttp.ClientError, OSError, asyncio.TimeoutError, asyncio.IncompleteReadError) as exc:
                 raise ExtractorError(f"Could not fetch player response from {host}: {type(exc).__name__}") from exc
         raise ExtractorError("Player returned too many redirects")

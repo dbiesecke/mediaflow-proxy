@@ -27,6 +27,24 @@ from mediaflow_proxy.utils.base64_utils import encode_url_to_base64, decode_base
 logging.basicConfig(level=settings.log_level, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
+
+class MediaAccessLogFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        # Uvicorn logs the path and query together, including under Gunicorn's UvicornWorker.
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            client, method, target, version, status = record.args
+            if isinstance(target, str) and target.startswith(("/extractor/", "/proxy/", "/_token_")):
+                path = target.partition("?")[0]
+                if path.startswith("/_token_"):
+                    _, _, rest = path[1:].partition("/")
+                    path = f"/_token_REDACTED/{rest}"
+                record.args = (client, method, path, version, status)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(MediaAccessLogFilter())
+
+
 # Suppress Telethon's "RuntimeError: coroutine ignored GeneratorExit" warnings.
 # These are harmless GC noise from Telethon's internal _recv_loop coroutines
 # when parallel download connections are cleaned up after client disconnect.

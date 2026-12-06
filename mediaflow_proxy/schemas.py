@@ -313,6 +313,7 @@ class ExtractorURLParams(GenericParams):
         "Vidoza",
         "Voe",
         "sx",
+        "Aniworld",
         "Sportsonline",
         "Vavoo",
         "VidFast",
@@ -329,13 +330,17 @@ class ExtractorURLParams(GenericParams):
         Field(
             description="The embed, watch, or supported episode URL.",
             alias="d",
-            examples=["https://serienstream.to/serie/dexter-wiedererwachen/staffel-1/episode-5"],
+            examples=["https://aniworld.to/anime/stream/dororo/staffel-1/episode-5"],
         ),
     ]
-    redirect_stream: bool = Field(False, description="Whether to redirect to the stream endpoint automatically.")
+    redirect_stream: bool = Field(
+        False, description="Return a 302 to verified direct media or to MediaFlow when proxying is needed."
+    )
+    max_res: bool = Field(False, description="Select the highest HLS resolution through MediaFlow.")
+    no_proxy: bool = Field(False, description="Leave HLS child URLs direct when MediaFlow serves the manifest.")
     extra_params: Dict[str, Any] = Field(
         default_factory=dict,
-        description='Provider-specific JSON, such as {"provider":"Vidoza"} for sx or stream_title for LiveTV.',
+        description='Provider-specific JSON, such as {"provider":"Vidoza"} for sx and Aniworld or stream_title for LiveTV.',
     )
 
     @field_validator("extra_params", mode="before")

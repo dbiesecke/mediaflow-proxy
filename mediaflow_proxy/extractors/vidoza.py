@@ -36,7 +36,12 @@ class VidozaExtractor(BaseExtractor):
         )
 
         # 1) Fetch embed page
-        response = await self._make_request(url, headers=headers)
+        embed_headers = headers
+        if self.public_player is not None and self.base_headers.get("referer"):
+            embed_headers = {**headers, "referer": self.base_headers["referer"]}
+        response = await self._make_request(url, headers=embed_headers)
+        if response.url != url:
+            headers["referer"] = f"{response.get_origin()}/"
         html = response.text or ""
 
         if not html:

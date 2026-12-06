@@ -42,6 +42,7 @@ The API uses case-sensitive provider names, such as `VidFast` and `Voe`.
 | `VixCloud` | |
 | `Vixeo` | `vixeo.io` embeds, HLS or MP4 according to player config |
 | `Voe` | |
+| `Aniworld` | Concrete AniWorld episodes, with German Dub before German Sub. |
 | `sx` | SerienStream episodes. VOE first, then Vidoza or Vidmoly in the same language. Streamtape and Doodstream/PlayMogo are blocked. Use `extra_params` to select a supported hoster. |
 
 ### Endpoints
@@ -72,7 +73,7 @@ For HLS streams, using the `.m3u8` extension ensures the player uses the correct
 | `host` | Yes | Extractor host name (e.g., `TurboVidPlay`, `Vidoza`) |
 | `d` | Yes | Destination URL (the video page URL to extract) |
 | `api_password` | Yes* | API password (*if configured). Client code can send it as a header. |
-| `redirect_stream` | No | If `true`, returns 302 redirect to the proxied stream URL |
+| `redirect_stream` | No | If `true`, returns a 302 to verified direct media or a MediaFlow playback URL |
 
 ### Example Usage
 

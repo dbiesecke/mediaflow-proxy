@@ -14,7 +14,7 @@ MediaFlow Proxy is a streaming proxy for HTTP(S), HLS (M3U8), and MPEG-DASH—in
 docker run -p 8888:8888 -e API_PASSWORD=your_password ghcr.io/dbiesecke/mediaflow-proxy:latest
 ```
 
-For a versioned deployment, use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.2`. See the [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.2).
+For a versioned deployment, use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.2`. See the [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.2). The extractor changes are in [source tag 2.4.3](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.3).
 
 Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`) are public by default. See [public API documentation](docs/usage.md#public-api-documentation) for reverse proxy configuration.
 
@@ -27,6 +27,7 @@ Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`)
 - Optional GPU transcoding (fMP4 H.264/AAC), pre-buffering, segment skip, stream transformers  
 - Redis-backed rate limiting, encrypted URL generation, reverse-proxy–friendly forwarded headers
 - Video extractors for FireStream, Vidsonic, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
+- AniWorld episode URLs via `host=Aniworld`, with German Dub before German Sub. Playback redirects prefer verified direct media and fall back to MediaFlow. See the [AniWorld example](docs/usage.md#resolve-an-aniworld-episode) and [Extractor OpenAPI schema](openapi.yaml).
 - SerienStream episode URLs via `host=sx`, with VOE first and same-language fallback to Vidoza or Vidmoly. See the [episode and ffprobe examples](docs/usage.md#resolve-a-serienstream-episode).
 
 ## Docs and source
