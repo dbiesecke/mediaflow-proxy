@@ -312,6 +312,7 @@ class ExtractorURLParams(GenericParams):
         "Vidmoly",
         "Vidoza",
         "Voe",
+        "sx",
         "Sportsonline",
         "Vavoo",
         "VidFast",
@@ -323,11 +324,18 @@ class ExtractorURLParams(GenericParams):
         "Vidsonic",
         "Vixeo",
     ] = Field(..., description="The host to extract the URL from.")
-    destination: Annotated[str, Field(description="The URL of the stream.", alias="d")]
+    destination: Annotated[
+        str,
+        Field(
+            description="The embed, watch, or supported episode URL.",
+            alias="d",
+            examples=["https://serienstream.to/serie/dexter-wiedererwachen/staffel-1/episode-5"],
+        ),
+    ]
     redirect_stream: bool = Field(False, description="Whether to redirect to the stream endpoint automatically.")
     extra_params: Dict[str, Any] = Field(
         default_factory=dict,
-        description="Additional parameters required for specific extractors (e.g., stream_title for LiveTV)",
+        description='Provider-specific JSON, such as {"provider":"Vidoza"} for sx or stream_title for LiveTV.',
     )
 
     @field_validator("extra_params", mode="before")

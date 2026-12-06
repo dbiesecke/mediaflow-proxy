@@ -16,6 +16,8 @@ docker run -p 8888:8888 -e API_PASSWORD=your_password ghcr.io/dbiesecke/mediaflo
 
 For a versioned deployment, use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.1`. See the [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.1).
 
+Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`) are public by default. See [public API documentation](docs/usage.md#public-api-documentation) for reverse proxy configuration.
+
 > Prefer not to self-host? A managed MediaFlow Proxy instance is available via [ElfHosted](https://store.elfhosted.com/product/mediaflow-proxy-2x4k-booster/?utm_source=github&utm_medium=readme&utm_campaign=mediaflow-proxy-readme), bundled with debrid and Stremio addons in their streaming personal-stacks (7-day trial).
 
 ## Highlights
@@ -25,6 +27,7 @@ For a versioned deployment, use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.1`. See t
 - Optional GPU transcoding (fMP4 H.264/AAC), pre-buffering, segment skip, stream transformers  
 - Redis-backed rate limiting, encrypted URL generation, reverse-proxy–friendly forwarded headers
 - Video extractors for FireStream, Vidsonic, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
+- SerienStream episode URLs via `host=sx`, with VOE first and same-language fallback to Vidoza or Vidmoly. See the [episode and ffprobe examples](docs/usage.md#resolve-a-serienstream-episode).
 
 ## Docs and source
 

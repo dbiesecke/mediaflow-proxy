@@ -1,0 +1,174 @@
+from unittest.mock import AsyncMock, MagicMock
+
+import aiohttp
+import pytest
+
+from mediaflow_proxy.extractors.base import ExtractorError, HttpResponse
+from mediaflow_proxy.extractors.factory import ExtractorFactory
+from mediaflow_proxy.extractors.public_player import PublicPlayer
+from mediaflow_proxy.extractors.sx import SX_BLOCKED_DOMAINS
+from mediaflow_proxy.extractors.voe import VoeExtractor
+
+
+EPISODE = "https://serienstream.to/serie/example/staffel-1/episode-5"
+PLAYER = "https://serienstream.to/r"
+VOE = "https://voe.example/e/demo"
+MIRROR = "https://rotating-mirror.example/e/demo"
+VIDOZA = "https://vidoza.net/embed-demo.html"
+HLS = "https://media.example/master.m3u8"
+MP4 = "https://demo.cloudflarestorage.example/video.mp4"
+
+
+def response(url, text, status=200, headers=None):
+    return HttpResponse(status, headers or {}, text, text.encode(), url)
+
+
+@pytest.mark.parametrize("mode", ["voe-first", "fallback", "explicit", "mp4", "missing", "challenge"])
+async def test_sx_provider_selection(monkeypatch, mode):
+    # Blocked rows precede the eligible fallback, including one in the same language.
+    episode_html = """
+        <meta name="csrf-token" content="session-csrf">
+        <button class="link-box" data-provider-name="Streamtape" data-language-id="1" data-play-url="/r?t=other"></button>
+        <button class="link-box" data-provider-name="Doodstream" data-language-id="1" data-play-url="/r?t=dood"></button>
+        <button class="link-box" data-provider-name="PlayMogo" data-language-id="1" data-play-url="/r?t=playmogo"></button>
+        <button class="link-box" data-provider-name="Vidoza" data-language-id="1" data-play-url="/r?t=vidoza"></button>
+        <button class="link-box" data-provider-name="VOE" data-language-id="1" data-play-url="/r?t=voe"></button>
+    """
+    if mode == "challenge":
+        episode_html += '<div class="cf-turnstile" data-sitekey="fixture"></div>'
+
+    async def episode_request(url, **kwargs):
+        if url == EPISODE:
+            return response(url, episode_html)
+        assert url == PLAYER
+        assert kwargs["method"] == "POST"
+        assert kwargs["allow_redirects"] is False
+        assert kwargs["headers"]["origin"] == "https://serienstream.to"
+        assert kwargs["headers"]["referer"] == EPISODE
+        assert kwargs["data"]["_token"] == "session-csrf"
+        hoster = kwargs["data"]["t"]
+        assert hoster in {"voe", "vidoza"}
+        if hoster == "voe":
+            return response(url, f'<iframe src="{VOE}"></iframe>')
+        return response(url, "", status=302, headers={"Location": VIDOZA})
+
+    async def player_request(url, method, headers):
+        assert "cookie" not in headers
+        if url == VOE:
+            assert headers["referer"] == EPISODE
+            return response(url, f"window.location.href = '{MIRROR}'")
+        if url == MIRROR:
+            assert headers["referer"] == EPISODE
+            if mode == "fallback":
+                return response(url, "Player unavailable")
+            return response(url, '<script type="application/json">["encoded"]</script><script src="/decode.js">')
+        if url == "https://rotating-mirror.example/decode.js":
+            assert headers["referer"] == MIRROR
+            return response(url, "const luts = ['!!']")
+        assert url == VIDOZA
+        return response(url, f'file:"{MP4}",res:"720p"')
+
+    episode_session = MagicMock()
+    episode_session.__aenter__.return_value = episode_session
+    episode_session.request = AsyncMock(side_effect=episode_request)
+    player_session = MagicMock()
+    player_session.__aenter__.return_value = player_session
+    player_session.request = AsyncMock(side_effect=player_request)
+    player_session.check_destination = AsyncMock()
+    sessions = MagicMock(side_effect=[episode_session, player_session])
+    monkeypatch.setattr("mediaflow_proxy.extractors.sx.PublicPlayer", sessions)
+    monkeypatch.setattr(VoeExtractor, "voe_decode", staticmethod(lambda *_: {"source": HLS}))
+
+    extractor = ExtractorFactory.get_extractor("sx", {"cookie": "caller-session", "referer": "https://caller.example"})
+    if mode in {"missing", "challenge"}:
+        provider = "Vidmoly" if mode == "missing" else None
+        message = "requested provider vidmoly missing" if provider else "requires an interactive challenge"
+        with pytest.raises(ExtractorError, match=message):
+            await extractor.extract(EPISODE, provider=provider)
+        episode_session.request.assert_awaited_once()
+        player_session.request.assert_not_awaited()
+        return
+
+    result = await extractor.extract(
+        EPISODE, provider="ViDoZa" if mode == "explicit" else None, extension="mp4" if mode == "mp4" else None
+    )
+    requests = [call.kwargs["data"]["t"] for call in episode_session.request.await_args_list[1:]]
+    if mode == "voe-first":
+        assert requests == ["voe"]
+        assert result["destination_url"] == HLS
+        assert result["mediaflow_endpoint"] == "hls_manifest_proxy"
+        assert result["request_headers"]["referer"] == MIRROR
+    else:
+        assert requests == (["voe", "vidoza"] if mode == "fallback" else ["vidoza"])
+        assert result["destination_url"] == MP4
+        assert result["mediaflow_endpoint"] == "proxy_stream_endpoint"
+    player_session.check_destination.assert_awaited_once_with(result["destination_url"])
+    sessions.assert_any_call(keep_cookies=True)
+    sessions.assert_any_call(blocked_domains=SX_BLOCKED_DOMAINS)
+
+
+@pytest.mark.parametrize(
+    ("provider", "embed", "body", "destination", "endpoint"),
+    [
+        ("Vidoza", VIDOZA, f'file:"{MP4}",res:"720p"', MP4, "proxy_stream_endpoint"),
+        (
+            "Vidmoly",
+            "https://vidmoly.example/embed-demo.html",
+            f'sources: [{{file:"{HLS}"}}]',
+            HLS,
+            "hls_manifest_proxy",
+        ),
+    ],
+)
+async def test_sx_extracts_other_player_formats(monkeypatch, provider, embed, body, destination, endpoint):
+    episode = MagicMock()
+    episode.__aenter__.return_value = episode
+    episode.request = AsyncMock(
+        return_value=response(
+            EPISODE, f'<div class="link-box" data-provider-name="{provider}" data-auto-embed="{embed}">'
+        )
+    )
+    player = MagicMock()
+    player.__aenter__.return_value = player
+    player.request = AsyncMock(side_effect=lambda url, *_: response(url, body if url == embed else "#EXTM3U\n"))
+    player.check_destination = AsyncMock()
+    monkeypatch.setattr("mediaflow_proxy.extractors.sx.PublicPlayer", MagicMock(side_effect=[episode, player]))
+
+    result = await ExtractorFactory.get_extractor("sx", {}).extract(EPISODE, provider=provider)
+
+    assert result["destination_url"] == destination
+    assert result["mediaflow_endpoint"] == endpoint
+    assert "cookie" not in {name.lower() for name in result["request_headers"]}
+    episode.request.assert_awaited_once()
+    player.check_destination.assert_awaited_once_with(destination)
+
+
+@pytest.mark.parametrize("provider", ["Streamtape", "DOODSTREAM", "doodestream", "PlayMogo"])
+async def test_sx_rejects_blocked_provider_before_fetching(monkeypatch, provider):
+    player = MagicMock()
+    monkeypatch.setattr("mediaflow_proxy.extractors.sx.PublicPlayer", player)
+    with pytest.raises(ExtractorError, match="is blocked for sx"):
+        await ExtractorFactory.get_extractor("sx", {}).extract(EPISODE, provider=provider)
+    player.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("status", "headers", "error"),
+    [
+        (302, {"Location": "https://127.0.0.1/private"}, "non-public address"),
+        (302, {"Location": "https://embed.playmogo.com/e/demo"}, "is blocked for sx"),
+        (302, {"Location": "https://streamtape.com/e/demo"}, "is blocked for sx"),
+        (403, {"cf-mitigated": "challenge"}, "requires an interactive challenge"),
+    ],
+)
+async def test_public_player_stops_before_internal_redirect_or_challenge(monkeypatch, status, headers, error):
+    request = MagicMock()
+    request.return_value.__aenter__.return_value = MagicMock(status=status, headers=headers, url=VOE)
+    monkeypatch.setattr(aiohttp.ClientSession, "request", request)
+
+    async with PublicPlayer(blocked_domains=SX_BLOCKED_DOMAINS) as player:
+        with pytest.raises(ExtractorError, match=error):
+            await player.request(VOE)
+        with pytest.raises(ExtractorError, match="non-public address"):
+            await player.check_destination("https://localhost/player")
+    request.assert_called_once()

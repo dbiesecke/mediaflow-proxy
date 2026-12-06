@@ -595,6 +595,7 @@
                             <option value="Vidoza">Vidoza</option>
                             <option value="VixCloud">VixCloud</option>
                             <option value="Voe">Voe</option>
+                            <option value="sx">SerienStream (sx)</option>
                         </select>
                     </div>
 
@@ -2355,6 +2356,11 @@
         function onExtractorHostChange() {
             const host = document.getElementById('extractor-host').value;
             const extensionSelect = document.getElementById('extractor-extension');
+
+            if (host === 'sx') {
+                extensionSelect.value = '';
+                return;
+            }
             
             if (['Veev', 'Vinovo'].includes(host) && ['', 'm3u8'].includes(extensionSelect.value)) {
                 extensionSelect.value = 'mp4';

@@ -26,12 +26,13 @@ class VidmolyExtractor(BaseExtractor):
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "en-US,en;q=0.9",
             "Connection": "keep-alive",
-            "Cookie": f"cf_turnstile_demo_pass_{embed_id}=1",
             "Referer": url,
             "Sec-Fetch-Dest": "document",
             "Sec-Fetch-Mode": "navigate",
             "Sec-Fetch-Site": "same-origin",
         }
+        if self.public_player is None:
+            headers["Cookie"] = f"cf_turnstile_demo_pass_{embed_id}=1"
 
         # --- Fetch embed page ---
         response = await self._make_request(url, headers=headers)

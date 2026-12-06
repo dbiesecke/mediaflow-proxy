@@ -20,7 +20,15 @@ uv sync --locked --python 3.13
 uv run --no-sync uvicorn mediaflow_proxy.main:app --host 127.0.0.1 --port 8888 --no-access-log
 ```
 
-See [endpoint overview](usage/overview.md) for direct media, HLS and DASH proxying. The running server serves its generated OpenAPI document at `/openapi.json` and Swagger UI at `/docs`.
+See [endpoint overview](usage/overview.md) for direct media, HLS and DASH proxying. The running server serves its generated OpenAPI 3.1.1 document at `/openapi.json` and Swagger UI at `/docs`.
+
+## Public API documentation
+
+Set `DISABLE_DOCS=false` to serve Swagger UI at `/docs`, ReDoc at `/redoc`, and the OpenAPI 3.1.1 schema at `/openapi.json`. These routes are public in MediaFlow even when `API_PASSWORD` is configured. If your reverse proxy requires authentication, allow unauthenticated GET requests for those exact paths and for `/docs/oauth2-redirect`. Use exact path rules so the documentation exception applies only to those routes.
+
+For requests to the extractor, MediaFlow accepts `api_password` as a query parameter or header and compares the decoded value case-sensitively against the server's `API_PASSWORD`. FastAPI responds with HTTP 403 and `{"detail":"Could not validate credentials"}` for a missing or invalid password. If the public URL responds with HTTP 401, check the authentication rules at the reverse proxy and any other gateway in front of MediaFlow.
+
+On MediaFlow Proxy Light, `GET /health` returns the text `OK` and missing or invalid extractor credentials return HTTP 401 with `{"error":"Invalid or missing authentication"}`. In that implementation, compare the query credential with `APP__AUTH__API_PASSWORD` (or `[auth].api_password` in TOML). The Python application's Swagger, ReDoc and schema routes require a Python instance or a separately hosted schema and documentation UI.
 
 ## Resolve a video host
 
@@ -35,7 +43,7 @@ curl --get 'http://127.0.0.1:8888/extractor/video' \
   --data-urlencode 'd=https://firestream.to/e/example'
 ```
 
-Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy route. When `API_PASSWORD` is configured, the redirect carries an encrypted playback token. Treat that token as a credential. Use [URL generation](usage/url-params-and-encoding.md#generating-urls) when playback needs a specific expiry or IP binding.
+Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy route. This also applies to URLs ending in `/extractor/video.m3u8`, which return JSON metadata by default. When `API_PASSWORD` is configured, the redirect carries an encrypted playback token. Treat that token as a credential. Use [URL generation](usage/url-params-and-encoding.md#generating-urls) when playback needs a specific expiry or IP binding.
 
 | Provider | Playback route |
 |----------|----------------|
@@ -44,6 +52,7 @@ Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy ro
 | Veev | Use `/extractor/video.mp4`. Keep extraction and media requests on the same egress IP. |
 | GUpload | The URL generator defaults to HLS via `/extractor/video.m3u8`. Use `/extractor/video` to follow the source format or select `.mp4` explicitly for an MP4 source. |
 | VOE | Use `/extractor/video.m3u8` or the generic extractor route. |
+| SerienStream | Use `host=sx` and `/extractor/video` to follow the selected hoster's format. |
 | Vinovo | Use `/extractor/video.mp4` with `vinovo.to/d/<id>` or `vinovo.to/e/<id>`. Read `destination_url` for direct MP4 access. |
 | Vixeo | Use `/extractor/video`. The embed declares the media format. |
 | VidHide on `moflix-stream.click` | Use `/extractor/video.m3u8`. The proxy removes the PNG wrapper from MPEG-TS segments. |
@@ -52,6 +61,49 @@ Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy ro
 For a playback check, follow the redirect and request a small byte range for MP4. Confirm the content type and MP4 signature. For HLS, confirm `#EXTM3U`, follow any variant playlist and check a segment. An extractor 302 establishes that it returned a signed proxy URL. A separate media request establishes whether the CDN delivered bytes.
 
 A hoster or player API HTTP 404 can indicate an unavailable video. Preserve the stage when recording 403, 502, TLS or timeout results. A signing failure occurs before the proxy can fetch the target. Keep query credentials and playback tokens out of logs and shared reports.
+
+## Resolve a SerienStream episode
+
+Use the format-neutral extractor endpoint so MediaFlow can serve HLS for VOE and Vidmoly or a file stream for Vidoza. `sx` tries VOE first, then Vidoza or Vidmoly in page order for the same language when the page marks it. `sx` blocks Streamtape and Doodstream, including PlayMogo.
+
+```bash
+episode='https://serienstream.to/serie/dexter-wiedererwachen/staffel-1/episode-5'
+
+curl --silent --show-error --get 'http://127.0.0.1:8888/extractor/video' \
+  --header "api_password: $MEDIAFLOW_API_PASSWORD" \
+  --data-urlencode 'host=sx' \
+  --data-urlencode "d=$episode"
+```
+
+Add `--data-urlencode 'extra_params={"provider":"Vidoza"}'` to require Vidoza when an episode lists it. On `/extractor/video.m3u8` and `/extractor/video.mp4` MediaFlow filters the selection to that format. Add `redirect_stream=true` to get the MediaFlow playback redirect. Interactive challenges appear as extractor errors. The `sx` player requests use direct HTTPS with public-address checks, including on redirects.
+
+For an existing VOE mirror embed, use `host=Voe` with `h_referer` set to the episode page. `host=Voe` also accepts the episode itself and selects VOE explicitly.
+
+```bash
+curl --silent --show-error --get 'http://127.0.0.1:8888/extractor/video.m3u8' \
+  --header "api_password: $MEDIAFLOW_API_PASSWORD" \
+  --data-urlencode 'host=Voe' \
+  --data-urlencode 'd=https://loritrainingstate.com/e/riyctzgagms4' \
+  --data-urlencode "h_referer=$episode"
+```
+
+### Probe a SerienStream episode with ffprobe
+
+Use the same User-Agent for extraction and probing. This example probes the episode through the MediaFlow HLS proxy.
+
+```bash
+user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+playback_url=$(curl --fail --silent --show-error --get 'http://127.0.0.1:8888/extractor/video.m3u8' \
+  --header "api_password: $MEDIAFLOW_API_PASSWORD" \
+  --data-urlencode 'host=sx' \
+  --data-urlencode "d=$episode" \
+  --data-urlencode 'extra_params={"provider":"Voe"}' \
+  --data-urlencode "h_user-agent=$user_agent" \
+  --data-urlencode 'redirect_stream=true' \
+  --output /dev/null --write-out '%{redirect_url}') && test -n "$playback_url" &&
+ffprobe -v error -rw_timeout 10000000 -user_agent "$user_agent" \
+  -show_entries 'format=format_name:stream=codec_type,codec_name' -of json -i "$playback_url"
+```
 
 ## Probe a Vinovo video with ffprobe
 

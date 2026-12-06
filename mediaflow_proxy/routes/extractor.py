@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from mediaflow_proxy.configs import settings
 from mediaflow_proxy.extractors.base import ExtractorError
 from mediaflow_proxy.extractors.factory import ExtractorFactory
+from mediaflow_proxy.extractors.sx import is_sx_episode
 from mediaflow_proxy.schemas import ExtractorURLParams
 from mediaflow_proxy.utils.cache_utils import (
     get_cached_extractor_result,
@@ -36,6 +37,7 @@ _REFRESH_COOLDOWN = 120
 _NO_BACKGROUND_REFRESH_HOSTS = frozenset(
     {
         "Vidoza",
+        "sx",  # Can select Vidoza, whose stream may be invalidated by a refresh.
         # Add other hosts here that generate unique per-extraction URLs
     }
 )
@@ -90,7 +92,20 @@ async def _extract_url_impl(
         processed_destination = process_potential_base64_url(extractor_params.destination)
         extractor_params.destination = processed_destination
 
+        if extractor_params.host == "Voe" and is_sx_episode(processed_destination):
+            extractor_params.host = "sx"
+            extractor_params.extra_params = {"provider": "Voe"}
+        is_sx = extractor_params.host == "sx"
+        extra_params = extractor_params.extra_params
+        extraction_headers = proxy_headers.request
+        if is_sx:
+            extra_params = {**extra_params, "extension": ext}
+            extraction_headers = {"user-agent": proxy_headers.request.get("user-agent", settings.user_agent)}
+
         cache_key = f"{extractor_params.host}_{extractor_params.model_dump_json()}"
+        if is_sx:
+            # Discard earlier sx results that may point to a now-blocked provider.
+            cache_key = f"sx:v2:{cache_key}_{ext}_{extraction_headers['user-agent']}"
 
         # Extractor results are resolved via the pod's outgoing IP and may not
         # be valid when served from a different pod.  Namespace the cache and
@@ -144,10 +159,8 @@ async def _extract_url_impl(
                         else:
                             logger.info("Fetching fresh extraction for %s", extractor_params.host)
                             try:
-                                extractor = ExtractorFactory.get_extractor(extractor_params.host, proxy_headers.request)
-                                response = await extractor.extract(
-                                    extractor_params.destination, **extractor_params.extra_params
-                                )
+                                extractor = ExtractorFactory.get_extractor(extractor_params.host, extraction_headers)
+                                response = await extractor.extract(extractor_params.destination, **extra_params)
                                 await set_cache_extractor_result(instance_cache_key, response)
                             except Exception:
                                 raise
@@ -164,10 +177,13 @@ async def _extract_url_impl(
         # (pop mediaflow_endpoint, update request_headers, etc.)
         response = copy.deepcopy(response)
 
-        # Ensure the latest request headers are used, even with cached data
-        if "request_headers" not in response:
-            response["request_headers"] = {}
-        response["request_headers"].update(proxy_headers.request)
+        # Preserve the Referer selected by the player across cache hits and redirects.
+        playback_headers = response.setdefault("request_headers", {})
+        if not is_sx:
+            voe_referer = playback_headers.get("referer") if extractor_params.host == "Voe" else None
+            playback_headers.update(proxy_headers.request)
+            if voe_referer:
+                playback_headers["referer"] = voe_referer
         endpoint = response.pop("mediaflow_endpoint")
         if extractor_params.host == "Gupload" and ext == "mp4" and endpoint != "proxy_stream_endpoint":
             raise HTTPException(status_code=400, detail="GUpload: this player exposes HLS only")
