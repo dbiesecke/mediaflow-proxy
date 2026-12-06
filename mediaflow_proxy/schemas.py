@@ -321,6 +321,7 @@ class ExtractorURLParams(GenericParams):
         "Veev",
         "VidHide",
         "Vinovo",
+        "Vidsonic",
         "Vixeo",
     ] = Field(..., description="The host to extract the URL from.")
     destination: Annotated[

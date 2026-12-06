@@ -1,5 +1,18 @@
 # MediaFlow Proxy usage
 
+## Run with Docker
+
+```bash
+export API_PASSWORD='replace-with-a-strong-password'
+docker run --rm -p 8888:8888 -e API_PASSWORD ghcr.io/dbiesecke/mediaflow-proxy:latest
+```
+
+GitHub Actions publishes one image for Linux AMD64 and ARM64. Builds from `main` update `latest`. Each build adds a `sha-<commit>` tag, and a published GitHub release adds its release tag.
+
+For a versioned deployment, run `docker pull ghcr.io/dbiesecke/mediaflow-proxy:2.4.1` and use that tag in your `docker run` or Compose configuration. The [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.1) identifies the source revision.
+
+[Docker workflow](https://github.com/dbiesecke/mediaflow-proxy/actions/workflows/main.yml) · [Container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy)
+
 Start the local development server with Python 3.13 and the locked dependencies:
 
 ```bash
@@ -8,6 +21,14 @@ uv run --no-sync uvicorn mediaflow_proxy.main:app --host 127.0.0.1 --port 8888 -
 ```
 
 See [endpoint overview](usage/overview.md) for direct media, HLS and DASH proxying. The running server serves its generated OpenAPI 3.1.1 document at `/openapi.json` and Swagger UI at `/docs`.
+
+## Public API documentation
+
+Set `DISABLE_DOCS=false` to serve Swagger UI at `/docs`, ReDoc at `/redoc`, and the OpenAPI 3.1.1 schema at `/openapi.json`. These routes are public in MediaFlow even when `API_PASSWORD` is configured. If your reverse proxy requires authentication, allow unauthenticated GET requests for those exact paths and for `/docs/oauth2-redirect`. Use exact path rules so the documentation exception applies only to those routes.
+
+For requests to the extractor, MediaFlow accepts `api_password` as a query parameter or header and compares the decoded value case-sensitively against the server's `API_PASSWORD`. FastAPI responds with HTTP 403 and `{"detail":"Could not validate credentials"}` for a missing or invalid password. If the public URL responds with HTTP 401, check the authentication rules at the reverse proxy and any other gateway in front of MediaFlow.
+
+On MediaFlow Proxy Light, `GET /health` returns the text `OK` and missing or invalid extractor credentials return HTTP 401 with `{"error":"Invalid or missing authentication"}`. In that implementation, compare the query credential with `APP__AUTH__API_PASSWORD` (or `[auth].api_password` in TOML). The Python application's Swagger, ReDoc and schema routes require a Python instance or a separately hosted schema and documentation UI.
 
 ## Resolve a video host
 
@@ -22,11 +43,12 @@ curl --get 'http://127.0.0.1:8888/extractor/video' \
   --data-urlencode 'd=https://firestream.to/e/example'
 ```
 
-Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy route. When `API_PASSWORD` is configured, the redirect carries an encrypted playback token. Treat that token as a credential. Use [URL generation](usage/url-params-and-encoding.md#generating-urls) when playback needs a specific expiry or IP binding.
+Add `--data-urlencode 'redirect_stream=true'` for a 302 to the selected proxy route. This also applies to URLs ending in `/extractor/video.m3u8`, which return JSON metadata by default. When `API_PASSWORD` is configured, the redirect carries an encrypted playback token. Treat that token as a credential. Use [URL generation](usage/url-params-and-encoding.md#generating-urls) when playback needs a specific expiry or IP binding.
 
 | Provider | Playback route |
 |----------|----------------|
 | FireStream | Use `/extractor/video` for watch and embed links. The player response determines HLS or MP4. |
+| Vidsonic | Use `/extractor/video` with `vidsonic.net/e/<id>` to follow the player format. |
 | Veev | Use `/extractor/video.mp4`. Keep extraction and media requests on the same egress IP. |
 | GUpload | The URL generator defaults to HLS via `/extractor/video.m3u8`. Use `/extractor/video` to follow the source format or select `.mp4` explicitly for an MP4 source. |
 | VOE | Use `/extractor/video.m3u8` or the generic extractor route. |
