@@ -14,7 +14,7 @@ MediaFlow Proxy is a streaming proxy for HTTP(S), HLS (M3U8), and MPEG-DASH—in
 docker run -p 8888:8888 -e API_PASSWORD=your_password ghcr.io/dbiesecke/mediaflow-proxy:latest
 ```
 
-For a versioned deployment, use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.1`. See the [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.1).
+For a versioned deployment, use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.2`. See the [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.2).
 
 Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`) are public by default. See [public API documentation](docs/usage.md#public-api-documentation) for reverse proxy configuration.
 
