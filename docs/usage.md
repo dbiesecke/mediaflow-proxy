@@ -9,7 +9,7 @@ docker run --rm -p 8888:8888 -e API_PASSWORD ghcr.io/dbiesecke/mediaflow-proxy:l
 
 GitHub Actions publishes one image for Linux AMD64 and ARM64. Builds from `main` update `latest`. Each build adds a `sha-<commit>` tag, and a published GitHub release adds its release tag.
 
-For a versioned deployment, run `docker pull ghcr.io/dbiesecke/mediaflow-proxy:2.4.2` and use that tag in your `docker run` or Compose configuration. The [GitHub release](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.2) identifies the source revision. The extractor changes are in [source tag 2.4.3](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.3).
+For a pinned deployment, select a published tag from the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy). [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds the [SerienStream language selection](#resolve-a-serienstream-episode) required by Buchclub 0.1.55. The [OpenAPI 3.1.1 contract](../openapi.yaml) documents the options and the signed redirect header.
 
 [Docker workflow](https://github.com/dbiesecke/mediaflow-proxy/actions/workflows/main.yml) · [Container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy)
 
@@ -92,6 +92,18 @@ curl --silent --show-error --get 'http://127.0.0.1:8888/extractor/video' \
 ```
 
 Add `--data-urlencode 'extra_params={"provider":"Vidoza"}'` to require Vidoza when an episode lists it. On `/extractor/video.m3u8` and `/extractor/video.mp4` MediaFlow filters the selection to that format. Add `redirect_stream=true` to get a playback redirect. Interactive challenges appear as extractor errors. The `sx` player requests use direct HTTPS with public-address checks, including on redirects.
+
+For Buchclub, sign `/extractor/video` through `/generate_url` with the episode as `destination_url` and the following `query_params`. Supply the API password through the configured signing request.
+
+```json
+{
+  "host": "sx",
+  "redirect_stream": "true",
+  "extra_params": "{\"language\":\"de-preferred\",\"providers\":[\"voe\",\"vidoza\",\"vidmoly\"]}"
+}
+```
+
+`providers` is an ordered, nonempty list of allowed hosters. It replaces the single `provider` option. `language` accepts `de` for German audio, `de-sub` for German subtitles, or `de-preferred` to select German subtitles only when the allowed hosters carry no German audio. Extraction retries stay within the selected language group. The signed playback redirect reports the group as `X-MediaFlow-SX-Language: de` or `de-sub`. This header reflects the episode's source label. See the [OpenAPI contract](../openapi.yaml).
 
 For an existing VOE mirror embed, use `host=Voe` with `h_referer` set to the episode page. `host=Voe` also accepts the episode itself and selects VOE explicitly.
 

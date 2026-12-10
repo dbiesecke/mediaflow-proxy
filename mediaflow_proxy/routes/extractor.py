@@ -112,7 +112,10 @@ async def _extract_url_impl(
             ],
             sort_keys=True,
         )
-        cache_key = f"extractor:v3:{hashlib.sha256(cache_input.encode()).hexdigest()}"
+        cache_version = (
+            "v4" if extractor_params.host == "sx" and {"language", "providers"} & extra_params.keys() else "v3"
+        )
+        cache_key = f"extractor:{cache_version}:{hashlib.sha256(cache_input.encode()).hexdigest()}"
 
         # Extractor results are resolved via the pod's outgoing IP and may not
         # be valid when served from a different pod.  Namespace the cache and
@@ -183,6 +186,7 @@ async def _extract_url_impl(
         # Deep copy so each concurrent request gets its own dict to mutate
         # (pop mediaflow_endpoint, update request_headers, etc.)
         response = copy.deepcopy(response)
+        sx_language = response.pop("sx_language", None)
 
         # Preserve the Referer selected by the player across cache hits and redirects.
         playback_headers = {k.lower(): v for k, v in response.get("request_headers", {}).items()}
@@ -214,6 +218,10 @@ async def _extract_url_impl(
         if extractor_params.redirect_stream:
             destination = response["destination_url"]
             redirect_headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
+            if sx_language:
+                if not encryption_handler:
+                    raise HTTPException(status_code=503, detail="SerienStream: signed playback is unavailable")
+                redirect_headers["X-MediaFlow-SX-Language"] = sx_language
             proxy_options = set(response["query_params"]) - {"api_password", "max_res", "no_proxy"}
             explicit_headers = any(key.lower().startswith(("h_", "r_", "rp_")) for key in request.query_params)
             max_res = extractor_params.max_res or str(response["query_params"].get("max_res", "")).lower() in {
@@ -225,7 +233,8 @@ async def _extract_url_impl(
                 "t",
             }
             if (
-                not proxy_options
+                not sx_language
+                and not proxy_options
                 and not (max_res and endpoint == "hls_manifest_proxy")
                 and not explicit_headers
                 and not (proxy_headers.response or proxy_headers.propagate or proxy_headers.remove)
@@ -298,7 +307,13 @@ async def _extract_url_impl(
 EXTRACTOR_RESPONSES = {
     302: {
         "description": "Redirect to verified direct media or a MediaFlow playback URL.",
-        "headers": {"Location": {"schema": {"type": "string", "format": "uri"}}},
+        "headers": {
+            "Location": {"schema": {"type": "string", "format": "uri"}},
+            "X-MediaFlow-SX-Language": {
+                "description": "Episode language group confirmed for a signed sx redirect with language selection.",
+                "schema": {"type": "string", "enum": ["de", "de-sub"]},
+            },
+        },
     }
 }
 

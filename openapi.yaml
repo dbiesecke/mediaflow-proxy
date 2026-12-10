@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: MediaFlow Extractor API
-  version: 2.4.3
+  version: 2.4.4
   description: Extract media from supported hosters and AniWorld or SerienStream episodes.
 paths:
   "/extractor/video":
@@ -197,14 +197,27 @@ components:
       name: extra_params
       in: query
       required: false
-      schema:
-        type: object
-        additionalProperties: true
-        description: Provider-specific JSON, such as {"provider":"Vidoza"} for sx
-          and Aniworld or stream_title for LiveTV.
-        title: Extra Params
-      description: Provider-specific JSON, such as {"provider":"Vidoza"} for sx and
-        Aniworld or stream_title for LiveTV.
+      description: Provider-specific JSON encoded in the query value. Also accepts a single provider for sx and AniWorld or stream_title for LiveTV.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: true
+            properties:
+              language:
+                type: string
+                enum: [de, de-sub, de-preferred]
+                description: sx only. With de-preferred, use German subtitles only when eligible hosters offer no German audio.
+              providers:
+                type: array
+                items:
+                  type: string
+                  enum: [voe, vidoza, vidmoly]
+                minItems: 1
+                maxItems: 3
+                uniqueItems: true
+                description: sx only. Ordered allowlist. Use this list or the single provider field.
+          example: {language: de-preferred, providers: [voe, vidoza, vidmoly]}
     ext:
       name: ext
       in: path
@@ -225,6 +238,11 @@ components:
           schema:
             type: string
             format: uri
+        X-MediaFlow-SX-Language:
+          description: Language group confirmed for a signed sx playback redirect with language selection.
+          schema:
+            type: string
+            enum: [de, de-sub]
     '422':
       description: Validation Error
       content:

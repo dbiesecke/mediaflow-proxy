@@ -44,8 +44,36 @@ def _language(row) -> str:
     return (row.get("data-language-id") or row.get("data-language-label") or "").strip().casefold()
 
 
+def _german_language(row) -> str:
+    label = re.sub(r"[\s_-]+", " ", row.get("data-language-label", "").strip().casefold())
+    if label in {"de", "de de", "deutsch", "german", "ger dub"}:
+        return "de"
+    if label in {
+        "de sub",
+        "ger sub",
+        "deutsch sub",
+        "deutsch (untertitel)",
+        "deutsche untertitel",
+        "german subtitles",
+        "german sub",
+        "japanisch mit deutschen untertiteln",
+        "englisch mit deutschen untertiteln",
+    }:
+        return "de-sub"
+    return ""
+
+
 class SxExtractor(BaseExtractor):
-    async def extract(self, url: str, *, provider: str | None = None, extension: str | None = None, **kwargs) -> dict:
+    async def extract(
+        self,
+        url: str,
+        *,
+        provider: str | None = None,
+        providers: list[str] | None = None,
+        language: str | None = None,
+        extension: str | None = None,
+        **kwargs,
+    ) -> dict:
         if not is_sx_episode(url):
             raise ExtractorError("SerienStream: expected a serienstream.to episode URL")
         wanted = _provider_name(provider) if isinstance(provider, str) else None
@@ -53,15 +81,26 @@ class SxExtractor(BaseExtractor):
             raise ExtractorError(f"SerienStream: provider {wanted} is blocked for sx")
         if provider is not None and wanted not in SX_PROVIDERS:
             raise ExtractorError("SerienStream: unsupported provider")
+        allowed = None
+        if providers is not None:
+            if provider is not None or not isinstance(providers, list) or not 1 <= len(providers) <= len(SX_PROVIDERS):
+                raise ExtractorError("SerienStream: provide one ordered list of supported hosters")
+            allowed = [_provider_name(name) for name in providers if isinstance(name, str)]
+            if len(set(allowed)) != len(providers) or any(name not in SX_PROVIDERS for name in allowed):
+                raise ExtractorError("SerienStream: providers contains blocked, duplicate or unsupported hosters")
+        if language is not None and language not in ("de-preferred", "de", "de-sub"):
+            raise ExtractorError("SerienStream: unsupported language selection")
         if extension is not None and extension not in SX_FORMATS:
             raise ExtractorError("SerienStream: use the generic endpoint, .m3u8 or .mp4")
 
         try:
-            return await asyncio.wait_for(self._extract_episode(url, wanted, extension), timeout=25)
+            return await asyncio.wait_for(self._extract_episode(url, wanted, allowed, language, extension), timeout=25)
         except asyncio.TimeoutError as exc:
             raise ExtractorError("SerienStream: episode extraction timed out") from exc
 
-    async def _extract_episode(self, url: str, wanted: str | None, extension: str | None) -> dict:
+    async def _extract_episode(
+        self, url: str, wanted: str | None, allowed: list[str] | None, language: str | None, extension: str | None
+    ) -> dict:
         headers = {"user-agent": self.base_headers["user-agent"]}
         endpoint = SX_FORMATS.get(extension)
         async with (
@@ -77,23 +116,32 @@ class SxExtractor(BaseExtractor):
                 name = _provider_name(row["data-provider-name"])
                 if name in SX_BLOCKED_PROVIDERS:
                     continue
-                if name in SX_PROVIDERS and (wanted is None or name == wanted):
+                if name in SX_PROVIDERS and (wanted is None or name == wanted) and (allowed is None or name in allowed):
                     rows.append((name, row))
 
-            # Sort is stable so other hosters retain the order of the episode page.
-            rows.sort(key=lambda candidate: candidate[0] != "voe")
+            if allowed is None:
+                # Sort is stable so other hosters retain the order of the episode page.
+                rows.sort(key=lambda candidate: candidate[0] != "voe")
+            else:
+                rows.sort(key=lambda candidate: allowed.index(candidate[0]))
             if not rows:
                 if self._challenge(page):
                     raise ExtractorError("SerienStream: the episode requires an interactive challenge")
                 raise ExtractorError(
                     f"SerienStream: {'requested provider ' + wanted if wanted else 'supported hoster'} missing"
                 )
-            language = _language(rows[0][1])
-            candidates = [
-                (name, row)
-                for name, row in rows
-                if (not language or _language(row) == language) and (not endpoint or SX_PROVIDERS[name][1] == endpoint)
-            ]
+            if language is not None:
+                selected_language = language
+                if language == "de-preferred":
+                    selected_language = "de" if any(_german_language(row) == "de" for _, row in rows) else "de-sub"
+                rows = [(name, row) for name, row in rows if _german_language(row) == selected_language]
+                if not rows:
+                    raise ExtractorError("SerienStream: no eligible hoster has the requested language")
+            else:
+                first_language = _language(rows[0][1])
+                if first_language:
+                    rows = [(name, row) for name, row in rows if _language(row) == first_language]
+            candidates = [(name, row) for name, row in rows if not endpoint or SX_PROVIDERS[name][1] == endpoint]
             if not candidates:
                 raise ExtractorError("SerienStream: no hoster offers the requested format for this selection")
 
@@ -107,6 +155,8 @@ class SxExtractor(BaseExtractor):
                     if endpoint and result["mediaflow_endpoint"] != endpoint:
                         raise ExtractorError("Player returned a different format")
                     await player.check_destination(result["destination_url"])
+                    if language is not None:
+                        result["sx_language"] = selected_language
                     return result
                 except ExtractorError as exc:
                     errors.append(f"{name}: {exc}")

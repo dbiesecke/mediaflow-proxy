@@ -23,7 +23,20 @@ def response(url, text, status=200, headers=None):
     return HttpResponse(status, headers or {}, text, text.encode(), url)
 
 
-@pytest.mark.parametrize("mode", ["voe-first", "fallback", "explicit", "mp4", "missing", "challenge"])
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "voe-first",
+        "fallback",
+        "explicit",
+        "mp4",
+        "missing",
+        "challenge",
+        "german-ordered",
+        "german-sub",
+        "german-no-downgrade",
+    ],
+)
 async def test_sx_provider_selection(monkeypatch, mode):
     # Blocked rows precede the eligible fallback, including one in the same language.
     episode_html = """
@@ -36,6 +49,12 @@ async def test_sx_provider_selection(monkeypatch, mode):
     """
     if mode == "challenge":
         episode_html += '<div class="cf-turnstile" data-sitekey="fixture"></div>'
+    if mode.startswith("german-"):
+        voe_label = "Englisch" if mode == "german-sub" else "Deutsch"
+        vidoza_label = "Deutsch" if mode == "german-ordered" else "Ger Sub"
+        episode_html = episode_html.replace(
+            'data-provider-name="VOE"', f'data-provider-name="VOE" data-language-label="{voe_label}"'
+        ).replace('data-provider-name="Vidoza"', f'data-provider-name="Vidoza" data-language-label="{vidoza_label}"')
 
     async def episode_request(url, **kwargs):
         if url == EPISODE:
@@ -59,7 +78,7 @@ async def test_sx_provider_selection(monkeypatch, mode):
             return response(url, f"window.location.href = '{MIRROR}'")
         if url == MIRROR:
             assert headers["referer"] == EPISODE
-            if mode == "fallback":
+            if mode in {"fallback", "german-no-downgrade"}:
                 return response(url, "Player unavailable")
             return response(url, '<script type="application/json">["encoded"]</script><script src="/decode.js">')
         if url == "https://rotating-mirror.example/decode.js":
@@ -89,9 +108,19 @@ async def test_sx_provider_selection(monkeypatch, mode):
         player_session.request.assert_not_awaited()
         return
 
-    result = await extractor.extract(
-        EPISODE, provider="ViDoZa" if mode == "explicit" else None, extension="mp4" if mode == "mp4" else None
-    )
+    if mode.startswith("german-"):
+        options = {"language": "de-preferred", "providers": ["vidoza", "voe"]}
+        if mode == "german-no-downgrade":
+            with pytest.raises(ExtractorError, match="voe:"):
+                await extractor.extract(EPISODE, **options)
+            assert [call.kwargs["data"]["t"] for call in episode_session.request.await_args_list[1:]] == ["voe"]
+            return
+        result = await extractor.extract(EPISODE, **options)
+        assert result["sx_language"] == ("de" if mode == "german-ordered" else "de-sub")
+    else:
+        result = await extractor.extract(
+            EPISODE, provider="ViDoZa" if mode == "explicit" else None, extension="mp4" if mode == "mp4" else None
+        )
     requests = [call.kwargs["data"]["t"] for call in episode_session.request.await_args_list[1:]]
     if mode == "voe-first":
         assert requests == ["voe"]
@@ -149,7 +178,60 @@ async def test_sx_rejects_blocked_provider_before_fetching(monkeypatch, provider
     monkeypatch.setattr("mediaflow_proxy.extractors.sx.PublicPlayer", player)
     with pytest.raises(ExtractorError, match="is blocked for sx"):
         await ExtractorFactory.get_extractor("sx", {}).extract(EPISODE, provider=provider)
+    with pytest.raises(ExtractorError, match="blocked"):
+        await ExtractorFactory.get_extractor("sx", {}).extract(EPISODE, providers=["voe", provider])
+    with pytest.raises(ExtractorError, match="unsupported language"):
+        await ExtractorFactory.get_extractor("sx", {}).extract(EPISODE, language="en")
     player.assert_not_called()
+
+
+async def test_sx_language_redirect_keeps_proxy_and_signed_referer(monkeypatch):
+    from urllib.parse import urlsplit
+
+    from fastapi import BackgroundTasks, Request
+
+    from mediaflow_proxy.main import app
+    from mediaflow_proxy.routes import extractor as route
+    from mediaflow_proxy.schemas import ExtractorURLParams
+    from mediaflow_proxy.utils.crypto_utils import EncryptionHandler
+    from mediaflow_proxy.utils.http_utils import get_proxy_headers
+
+    cached = {
+        "destination_url": HLS,
+        "request_headers": {"Referer": MIRROR},
+        "mediaflow_endpoint": "hls_manifest_proxy",
+        "sx_language": "de",
+    }
+    direct = AsyncMock(return_value=True)
+    monkeypatch.setattr(route, "can_redirect_direct", direct)
+    monkeypatch.setattr(route, "get_cached_extractor_result", AsyncMock(return_value=cached))
+    encryption = EncryptionHandler("local-test-key")
+    monkeypatch.setattr(route, "encryption_handler", encryption)
+    monkeypatch.setattr(route.settings, "api_password", "local-test-key")
+    request = Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "scheme": "https",
+            "router": app.router,
+            "path": "/extractor/video",
+            "headers": [(b"host", b"test.example")],
+            "query_string": b"",
+        }
+    )
+    params = ExtractorURLParams.model_validate(
+        {"host": "sx", "d": EPISODE, "redirect_stream": True, "extra_params": {"language": "de-preferred"}}
+    )
+    response = await route._extract_url_impl(params, request, BackgroundTasks(), get_proxy_headers(request))
+
+    assert response.status_code == 302
+    assert response.headers["X-MediaFlow-SX-Language"] == "de"
+    location = urlsplit(response.headers["location"])
+    assert location.netloc == "test.example" and location.query == ""
+    token, route_path = location.path.lstrip("/").split("/", 1)
+    assert route_path == "proxy/hls/manifest.m3u8"
+    assert encryption.decrypt_data(token.removeprefix("_token_"), "127.0.0.1")["h_referer"] == MIRROR
+    direct.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
