@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: MediaFlow Extractor API
-  version: 2.4.4
+  version: 2.4.5
   description: Extract media from supported hosters and AniWorld or SerienStream episodes.
 paths:
   "/extractor/video":

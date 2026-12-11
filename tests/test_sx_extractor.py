@@ -27,6 +27,7 @@ def response(url, text, status=200, headers=None):
     "mode",
     [
         "voe-first",
+        "voe-inline-script",
         "fallback",
         "explicit",
         "mp4",
@@ -80,8 +81,14 @@ async def test_sx_provider_selection(monkeypatch, mode):
             assert headers["referer"] == EPISODE
             if mode in {"fallback", "german-no-downgrade"}:
                 return response(url, "Player unavailable")
+            if mode == "voe-inline-script":
+                return response(
+                    url,
+                    '<script type="application/json"> [ "encoded" ] </script>'
+                    '<script>initializePlayer();</script><script defer src="/loader.a40897e.js"></script>',
+                )
             return response(url, '<script type="application/json">["encoded"]</script><script src="/decode.js">')
-        if url == "https://rotating-mirror.example/decode.js":
+        if url in {"https://rotating-mirror.example/decode.js", "https://rotating-mirror.example/loader.a40897e.js"}:
             assert headers["referer"] == MIRROR
             return response(url, "const luts = ['!!']")
         assert url == VIDOZA
@@ -122,7 +129,7 @@ async def test_sx_provider_selection(monkeypatch, mode):
             EPISODE, provider="ViDoZa" if mode == "explicit" else None, extension="mp4" if mode == "mp4" else None
         )
     requests = [call.kwargs["data"]["t"] for call in episode_session.request.await_args_list[1:]]
-    if mode == "voe-first":
+    if mode in {"voe-first", "voe-inline-script"}:
         assert requests == ["voe"]
         assert result["destination_url"] == HLS
         assert result["mediaflow_endpoint"] == "hls_manifest_proxy"

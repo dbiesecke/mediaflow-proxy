@@ -1,6 +1,10 @@
 import base64
+import json
 import re
 from typing import Dict, Any
+from urllib.parse import urlsplit
+
+from bs4 import BeautifulSoup
 
 from mediaflow_proxy.extractors.base import BaseExtractor, ExtractorError
 from mediaflow_proxy.extractors.public_player import player_urljoin
@@ -25,10 +29,11 @@ class VoeExtractor(BaseExtractor):
 
         code_and_script_pattern = r'json">\["([^"]+)"]</script>\s*<script\s*src="([^"]+)'
         code_and_script_match = re.search(code_and_script_pattern, response.text, re.DOTALL)
-        if not code_and_script_match:
-            raise ExtractorError("VOE: unable to locate obfuscated payload or external script URL")
-
-        script_url = player_urljoin(response.url, code_and_script_match.group(2))
+        if code_and_script_match:
+            payload, script_src = code_and_script_match.groups()
+            script_url = player_urljoin(response.url, script_src)
+        else:
+            payload, script_url = self._player_scripts(response.text, response.url)
         if self.public_player is not None:
             script_response = await self._make_request(script_url, headers={"referer": response.url})
         else:
@@ -40,7 +45,7 @@ class VoeExtractor(BaseExtractor):
             raise ExtractorError("VOE: unable to locate LUTs in external script")
 
         try:
-            data = self.voe_decode(code_and_script_match.group(1), luts_match.group(1))
+            data = self.voe_decode(payload, luts_match.group(1))
         except ValueError as exc:
             raise ExtractorError("VOE: invalid player payload") from exc
 
@@ -56,9 +61,31 @@ class VoeExtractor(BaseExtractor):
         }
 
     @staticmethod
-    def voe_decode(ct: str, luts: str) -> Dict[str, Any]:
-        import json
+    def _player_scripts(markup: str, page_url: str) -> tuple[str, str]:
+        scripts = BeautifulSoup(markup, "lxml").find_all("script")
+        origin = urlsplit(page_url).netloc
+        for index, tag in enumerate(scripts):
+            if tag.get("type") != "application/json" or tag.string is None:
+                continue
+            try:
+                payload = json.loads(tag.string)
+            except ValueError:
+                continue
+            if not isinstance(payload, list) or len(payload) != 1 or not isinstance(payload[0], str) or not payload[0]:
+                continue
+            for loader in scripts[index + 1 :]:
+                if loader.get("type") == "application/json":
+                    break
+                src = loader.get("src")
+                if not src or not re.fullmatch(r"loader\.[\w-]+\.js", urlsplit(src).path.rsplit("/", 1)[-1]):
+                    continue
+                target = player_urljoin(page_url, src)
+                if urlsplit(target).netloc == origin:
+                    return payload[0], target
+        raise ExtractorError("VOE: unable to locate obfuscated payload or external script URL")
 
+    @staticmethod
+    def voe_decode(ct: str, luts: str) -> Dict[str, Any]:
         lut = ["".join([("\\" + x) if x in ".*+?^${}()|[]\\" else x for x in i]) for i in luts[2:-2].split("','")]
         txt = ""
         for i in ct:

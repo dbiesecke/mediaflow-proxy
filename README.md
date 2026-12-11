@@ -14,7 +14,7 @@ MediaFlow Proxy is a streaming proxy for HTTP(S), HLS (M3U8), and MPEG-DASH—in
 docker run -p 8888:8888 -e API_PASSWORD=your_password ghcr.io/dbiesecke/mediaflow-proxy:latest
 ```
 
-[Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds German language selection for SerienStream and confirms the selection on signed playback redirects. See [SerienStream usage](docs/usage.md#resolve-a-serienstream-episode) and the [OpenAPI contract](openapi.yaml). For released image tags, see the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy).
+[Source version 2.4.5](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.5) restores VOE playback for player pages with an inline setup script before the loader. [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds German language selection for SerienStream and confirms the selection on signed playback redirects. See [SerienStream usage](docs/usage.md#resolve-a-serienstream-episode) and the [OpenAPI contract](openapi.yaml). For released image tags, see the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy).
 
 Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`) are public by default. See [public API documentation](docs/usage.md#public-api-documentation) for reverse proxy configuration.
 
@@ -28,7 +28,7 @@ Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`)
 - Redis-backed rate limiting, encrypted URL generation, reverse-proxy–friendly forwarded headers
 - Video extractors for FireStream, Vidsonic, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
 - AniWorld episode URLs via `host=Aniworld`, with German Dub before German Sub. Playback redirects prefer verified direct media and fall back to MediaFlow. See the [AniWorld example](docs/usage.md#resolve-an-aniworld-episode) and [Extractor OpenAPI schema](openapi.yaml).
-- SerienStream episode URLs via `host=sx`, with ordered hoster selection and optional German audio or subtitle selection. Signed redirects confirm the selected language group. See the [episode and ffprobe examples](docs/usage.md#resolve-a-serienstream-episode).
+- SerienStream episode URLs via `host=sx`, with ordered hoster selection and optional German audio or subtitle selection. Signed redirects confirm the selected language group. The VOE parser accepts inline setup scripts between the player payload and loader. See the [episode and ffprobe examples](docs/usage.md#resolve-a-serienstream-episode).
 
 ## Docs and source
 
