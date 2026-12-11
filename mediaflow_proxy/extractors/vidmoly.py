@@ -14,7 +14,7 @@ class VidmolyExtractor(BaseExtractor):
         if not parsed.hostname or "vidmoly" not in parsed.hostname:
             raise ExtractorError("VIDMOLY: Invalid domain")
 
-        embed_id_match = re.search(r"/embed-([a-zA-Z0-9]+)\.html", parsed.path)
+        embed_id_match = re.search(r"/embed-([a-zA-Z0-9]+)(?:\.html)?", parsed.path)
         if not embed_id_match:
             raise ExtractorError("VIDMOLY: Could not extract embed ID from URL")
         embed_id = embed_id_match.group(1)

@@ -7,7 +7,7 @@ from mediaflow_proxy.extractors.base import BaseExtractor, ExtractorError
 
 
 class FireStreamExtractor(BaseExtractor):
-    _hosts = {"firestream.to", "firestream.site", "frstream.life"}
+    _hosts = {"firestream.to", "firestream.site", "frstream.life", "firefreestream.space"}
 
     async def extract(self, url: str, **kwargs) -> dict:
         parsed = urlparse(url)
@@ -43,15 +43,17 @@ class FireStreamExtractor(BaseExtractor):
             data = response.json()
             for key in ("signedVideoUrl", "signedVideoSdUrl", "signedVideoMp4Url", "signedVideoSdMp4Url"):
                 media_url = data.get(key)
-                if not isinstance(media_url, str):
+                if not isinstance(media_url, str) or not media_url:
                     continue
-                media = urlparse(media_url)
+                # The player API may return relative paths (e.g. "/playback/.../video.m3u8").
+                destination_url = urljoin(origin, media_url)
+                media = urlparse(destination_url)
                 if media.scheme != "https" or not media.hostname or media.username is not None:
                     continue
                 extension = media.path.lower().rsplit(".", 1)[-1]
                 if extension in {"m3u8", "mp4"}:
                     return {
-                        "destination_url": media_url,
+                        "destination_url": destination_url,
                         "request_headers": {**self.base_headers, **headers},
                         "mediaflow_endpoint": "hls_manifest_proxy" if extension == "m3u8" else "proxy_stream_endpoint",
                     }

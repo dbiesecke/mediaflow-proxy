@@ -14,9 +14,9 @@ MediaFlow Proxy is a streaming proxy for HTTP(S), HLS (M3U8), and MPEG-DASH—in
 docker run -p 8888:8888 -e API_PASSWORD=your_password ghcr.io/dbiesecke/mediaflow-proxy:latest
 ```
 
-[MediaFlow Proxy 2.4.6](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.6) restores FileMoon extraction for version-indexed player responses.
+[MediaFlow Proxy 2.4.7](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.7) fixes FireStream relative player media URLs and Uqload packed-player extraction, and accepts Vidmoly embed URLs without the `.html` suffix.
 
-[Source version 2.4.5](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.5) restores VOE playback for player pages with an inline setup script before the loader. [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds German language selection for SerienStream and confirms the selection on signed playback redirects. See [SerienStream usage](docs/usage.md#resolve-a-serienstream-episode) and the [OpenAPI contract](openapi.yaml). For released image tags, see the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy).
+[Source version 2.4.6](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.6) restores FileMoon extraction for version-indexed player responses. [Source version 2.4.5](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.5) restores VOE playback for player pages with an inline setup script before the loader. [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds German language selection for SerienStream and confirms the selection on signed playback redirects. See [SerienStream usage](docs/usage.md#resolve-a-serienstream-episode) and the [OpenAPI contract](openapi.yaml). For released image tags, see the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy).
 
 Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`) are public by default. See [public API documentation](docs/usage.md#public-api-documentation) for reverse proxy configuration.
 
