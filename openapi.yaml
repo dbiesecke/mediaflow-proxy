@@ -2,7 +2,7 @@
 openapi: 3.1.1
 info:
   title: MediaFlow Extractor API
-  version: 2.4.5
+  version: 2.4.6
   description: Extract media from supported hosters and AniWorld or SerienStream episodes.
 paths:
   "/extractor/video":
@@ -111,6 +111,7 @@ components:
       name: host
       in: query
       required: true
+      description: Extractor for the source host. FileMoon supports legacy and version-indexed public player responses and returns HLS when advertised by the source.
       schema:
         enum:
         - City

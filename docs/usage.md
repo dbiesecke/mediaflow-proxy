@@ -59,6 +59,8 @@ Add `--data-urlencode 'redirect_stream=true'` for a 302 to verified direct media
 | VidHide on `moflix-stream.click` | Use `/extractor/video.m3u8`. The proxy removes the PNG wrapper from MPEG-TS segments. |
 | FileMoon-compatible `moflix-stream.link` | Pass `host=FileMoon` for the `/e/<id>` player. |
 
+Starting with [MediaFlow Proxy 2.4.6](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.6), the `FileMoon` extractor handles both legacy and version-indexed public player responses. It proxies the HLS source advertised by FileMoon. The `.mp4` extractor suffix is a format hint and does not convert HLS to MP4.
+
 For a playback check, follow the redirect and request a small byte range for MP4. Confirm the content type and MP4 signature. For HLS, confirm `#EXTM3U`, follow any variant playlist and check a segment. Check the destination type and verify media bytes from the playback client. A server-side probe cannot establish reachability from the client IP.
 
 A hoster or player API HTTP 404 can indicate an unavailable video. Preserve the stage when recording 403, 502, TLS or timeout results. A signing failure occurs before the proxy can fetch the target. Keep query credentials and playback tokens out of logs and shared reports.

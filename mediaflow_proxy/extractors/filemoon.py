@@ -1,8 +1,10 @@
 import base64
+import binascii
 import json
 from typing import Dict, Any
 from urllib.parse import urlparse
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from mediaflow_proxy.extractors.base import BaseExtractor, ExtractorError
@@ -10,36 +12,46 @@ from mediaflow_proxy.extractors.base import BaseExtractor, ExtractorError
 
 def _base64url_decode(input_str: str) -> bytes:
     """Decode a base64url-encoded string to bytes."""
-    padded = input_str.replace("-", "+").replace("_", "/")
-    padding = 4 - len(padded) % 4
-    if padding != 4:
-        padded += "=" * padding
-    return base64.b64decode(padded)
+    return base64.b64decode(input_str + "=" * (-len(input_str) % 4), altchars=b"-_", validate=True)
 
 
-def _combine_key_parts(key_parts: list) -> bytes:
-    """Combine base64url-encoded key parts into a single key."""
-    decoded = [_base64url_decode(part) for part in key_parts]
-    return b"".join(decoded)
+def _combine_key_parts(key_parts: list, version: Any) -> bytes:
+    if not isinstance(key_parts, list) or not key_parts or len(key_parts) > 30:
+        raise ExtractorError("FileMoon: invalid playback key parts")
+
+    if len(key_parts) == 30:
+        position = str(version)
+        if not (len(position) <= 2 and position.isascii() and position.isdecimal()):
+            raise ExtractorError("FileMoon: invalid playback key version")
+        index = int(position) - 1
+        if not 0 <= index < len(key_parts):
+            raise ExtractorError("FileMoon: invalid playback key version")
+        key_parts = [key_parts[index], key_parts[-index - 1]]
+        valid_lengths = (32,)
+    else:
+        valid_lengths = (16, 24, 32)
+
+    if any(not isinstance(part, str) or not part or len(part) > 44 for part in key_parts):
+        raise ExtractorError("FileMoon: invalid playback key parts")
+    key = b"".join(_base64url_decode(part) for part in key_parts)
+    if len(key) not in valid_lengths:
+        raise ExtractorError("FileMoon: invalid playback key length")
+    return key
 
 
 def _decrypt_playback(playback: dict) -> dict:
-    """Decrypt AES-256-GCM encrypted playback payload."""
-    key = _combine_key_parts(playback["key_parts"])
-    iv = _base64url_decode(playback["iv"])
-    payload = _base64url_decode(playback["payload"])
-
-    # GCM auth tag is the last 16 bytes of the payload
-    tag = payload[-16:]
-    ciphertext = payload[:-16]
-
-    aesgcm = AESGCM(key)
+    """Decode and authenticate the FileMoon player response."""
     try:
-        plaintext = aesgcm.decrypt(iv, ciphertext + tag, None)
-    except Exception as e:
-        raise ExtractorError(f"Decryption failed: {e}")
-
-    return json.loads(plaintext.decode("utf-8"))
+        key = _combine_key_parts(playback["key_parts"], playback.get("version"))
+        iv = _base64url_decode(playback["iv"])
+        payload = _base64url_decode(playback["payload"])
+        plaintext = AESGCM(key).decrypt(iv, payload, None)
+        data = json.loads(plaintext)
+    except (binascii.Error, ValueError, TypeError, KeyError, InvalidTag) as error:
+        raise ExtractorError("FileMoon: invalid encrypted playback data") from error
+    if not isinstance(data, dict):
+        raise ExtractorError("FileMoon: invalid playback response")
+    return data
 
 
 class FileMoonExtractor(BaseExtractor):
@@ -70,7 +82,7 @@ class FileMoonExtractor(BaseExtractor):
             raise ExtractorError(f"FileMoon API error: {data['error']}")
 
         playback = data.get("playback")
-        if not playback or not playback.get("key_parts") or not playback.get("payload"):
+        if not isinstance(playback, dict) or not playback.get("key_parts") or not playback.get("payload"):
             raise ExtractorError("No playback data available")
 
         decrypted = _decrypt_playback(playback)
