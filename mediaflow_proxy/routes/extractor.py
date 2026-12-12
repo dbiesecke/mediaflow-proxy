@@ -221,7 +221,8 @@ async def _extract_url_impl(
             if sx_language:
                 if not encryption_handler:
                     raise HTTPException(status_code=503, detail="SerienStream: signed playback is unavailable")
-                redirect_headers["X-MediaFlow-SX-Language"] = sx_language
+                # Pass sx_language as query parameter instead of header
+                response["query_params"]["sx_language"] = sx_language
             proxy_options = set(response["query_params"]) - {"api_password", "max_res", "no_proxy"}
             explicit_headers = any(key.lower().startswith(("h_", "r_", "rp_")) for key in request.query_params)
             max_res = extractor_params.max_res or str(response["query_params"].get("max_res", "")).lower() in {
@@ -306,13 +307,9 @@ async def _extract_url_impl(
 
 EXTRACTOR_RESPONSES = {
     302: {
-        "description": "Redirect to verified direct media or a MediaFlow playback URL.",
+        "description": "Redirect to verified direct media or a MediaFlow playback URL. For signed sx playback with language selection, the confirmed language group is included as `sx_language` query parameter in the redirect URL (values: `de` or `de-sub`).",
         "headers": {
             "Location": {"schema": {"type": "string", "format": "uri"}},
-            "X-MediaFlow-SX-Language": {
-                "description": "Episode language group confirmed for a signed sx redirect with language selection.",
-                "schema": {"type": "string", "enum": ["de", "de-sub"]},
-            },
         },
     }
 }

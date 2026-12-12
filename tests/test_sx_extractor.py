@@ -193,7 +193,7 @@ async def test_sx_rejects_blocked_provider_before_fetching(monkeypatch, provider
 
 
 async def test_sx_language_redirect_keeps_proxy_and_signed_referer(monkeypatch):
-    from urllib.parse import urlsplit
+    from urllib.parse import parse_qs, urlsplit
 
     from fastapi import BackgroundTasks, Request
 
@@ -208,8 +208,9 @@ async def test_sx_language_redirect_keeps_proxy_and_signed_referer(monkeypatch):
         "request_headers": {"Referer": MIRROR},
         "mediaflow_endpoint": "hls_manifest_proxy",
         "sx_language": "de",
+        "query_params": {},
     }
-    direct = AsyncMock(return_value=True)
+    direct = AsyncMock(return_value=False)
     monkeypatch.setattr(route, "can_redirect_direct", direct)
     monkeypatch.setattr(route, "get_cached_extractor_result", AsyncMock(return_value=cached))
     encryption = EncryptionHandler("local-test-key")
@@ -232,12 +233,14 @@ async def test_sx_language_redirect_keeps_proxy_and_signed_referer(monkeypatch):
     response = await route._extract_url_impl(params, request, BackgroundTasks(), get_proxy_headers(request))
 
     assert response.status_code == 302
-    assert response.headers["X-MediaFlow-SX-Language"] == "de"
+    # Language is now passed inside the encrypted token instead of header
     location = urlsplit(response.headers["location"])
-    assert location.netloc == "test.example" and location.query == ""
+    assert location.netloc == "test.example"
     token, route_path = location.path.lstrip("/").split("/", 1)
     assert route_path == "proxy/hls/manifest.m3u8"
-    assert encryption.decrypt_data(token.removeprefix("_token_"), "127.0.0.1")["h_referer"] == MIRROR
+    decrypted = encryption.decrypt_data(token.removeprefix("_token_"), "127.0.0.1")
+    assert decrypted["h_referer"] == MIRROR
+    assert decrypted.get("sx_language") == "de"
     direct.assert_not_awaited()
 
 

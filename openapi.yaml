@@ -233,17 +233,12 @@ components:
         application/json:
           schema: {}
     '302':
-      description: Redirect to verified direct media or a MediaFlow playback URL.
+      description: Redirect to verified direct media or a MediaFlow playback URL. For signed sx playback with language selection, the confirmed language group is included as `sx_language` query parameter in the redirect URL (values: `de` or `de-sub`).
       headers:
         Location:
           schema:
             type: string
             format: uri
-        X-MediaFlow-SX-Language:
-          description: Language group confirmed for a signed sx playback redirect with language selection.
-          schema:
-            type: string
-            enum: [de, de-sub]
     '422':
       description: Validation Error
       content:
