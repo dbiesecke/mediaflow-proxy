@@ -307,7 +307,7 @@ async def _extract_url_impl(
 
 EXTRACTOR_RESPONSES = {
     302: {
-        "description": "Redirect to verified direct media or a MediaFlow playback URL. For signed sx playback with language selection, the confirmed language group is included as `sx_language` query parameter in the redirect URL (values: `de` or `de-sub`).",
+        "description": "Redirect to verified direct media or a MediaFlow playback URL. For signed sx playback with language selection, the encrypted token carries the confirmed language as `sx_language` (`de` or `de-sub`).",
         "headers": {
             "Location": {"schema": {"type": "string", "format": "uri"}},
         },

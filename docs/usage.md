@@ -9,7 +9,7 @@ docker run --rm -p 8888:8888 -e API_PASSWORD ghcr.io/dbiesecke/mediaflow-proxy:l
 
 GitHub Actions publishes one image for Linux AMD64 and ARM64. Builds from `main` update `latest`. Each build adds a `sha-<commit>` tag, and a published GitHub release adds its release tag.
 
-For a pinned deployment, select a published tag from the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy). [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds the [SerienStream language selection](#resolve-a-serienstream-episode) required by Buchclub 0.1.55. The [OpenAPI 3.1.1 contract](../openapi.yaml) documents the options and the signed redirect header.
+For a pinned deployment, select a published tag from the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy). [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds the [SerienStream language selection](#resolve-a-serienstream-episode) required by Buchclub 0.1.55. Use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.8` for the latest versioned SerienStream behavior. The [OpenAPI 3.1.1 contract](../openapi.yaml) documents the options and the signed redirect.
 
 [Docker workflow](https://github.com/dbiesecke/mediaflow-proxy/actions/workflows/main.yml) · [Container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy)
 
@@ -107,7 +107,7 @@ For Buchclub, sign `/extractor/video` through `/generate_url` with the episode a
 }
 ```
 
-`providers` is an ordered, nonempty list of allowed hosters. It replaces the single `provider` option. `language` accepts `de` for German audio, `de-sub` for German subtitles, or `de-preferred` to select German subtitles only when the allowed hosters carry no German audio. Extraction retries stay within the selected language group. The signed playback redirect includes the confirmed language group as `sx_language` query parameter (`de` or `de-sub`). This reflects the episode's source label. See the [OpenAPI contract](../openapi.yaml).
+`providers` is an ordered, nonempty list of allowed hosters. It replaces the single `provider` option. `language` accepts `de` for German audio, `de-sub` for German subtitles, or `de-preferred` to select German subtitles only when the allowed hosters carry no German audio. Extraction retries stay within the selected language group. The signed playback redirect includes the confirmed language group as `sx_language` (`de` or `de-sub`) inside its encrypted playback token. This reflects the episode's source label. See the [OpenAPI contract](../openapi.yaml).
 
 The VOE extractor supports player pages with an inline setup script between the JSON payload and the same-origin loader.
 

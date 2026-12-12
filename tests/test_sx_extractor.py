@@ -193,7 +193,7 @@ async def test_sx_rejects_blocked_provider_before_fetching(monkeypatch, provider
 
 
 async def test_sx_language_redirect_keeps_proxy_and_signed_referer(monkeypatch):
-    from urllib.parse import parse_qs, urlsplit
+    from urllib.parse import urlsplit
 
     from fastapi import BackgroundTasks, Request
 
