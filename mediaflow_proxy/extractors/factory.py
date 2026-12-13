@@ -34,6 +34,11 @@ from mediaflow_proxy.extractors.vinovo import VinovoExtractor
 from mediaflow_proxy.extractors.vixeo import VixeoExtractor
 from mediaflow_proxy.extractors.sx import SxExtractor
 from mediaflow_proxy.extractors.aniworld import AniWorldExtractor
+from mediaflow_proxy.extractors.byse import ByseExtractor
+from mediaflow_proxy.extractors.contentst import ContentStExtractor
+from mediaflow_proxy.extractors.peestream import PeestreamExtractor
+from mediaflow_proxy.extractors.streamcash import StreamCashExtractor
+from mediaflow_proxy.extractors.streamorigin import StreamOriginExtractor
 
 
 class ExtractorFactory:
@@ -73,6 +78,11 @@ class ExtractorFactory:
         "VidHide": VidHideExtractor,
         "Vinovo": VinovoExtractor,
         "Vixeo": VixeoExtractor,
+        "Byse": ByseExtractor,
+        "ContentSt": ContentStExtractor,
+        "Peestream": PeestreamExtractor,
+        "StreamCash": StreamCashExtractor,
+        "StreamOrigin": StreamOriginExtractor,
     }
 
     @classmethod

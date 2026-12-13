@@ -324,6 +324,11 @@ class ExtractorURLParams(GenericParams):
         "Vinovo",
         "Vidsonic",
         "Vixeo",
+        "Byse",
+        "ContentSt",
+        "Peestream",
+        "StreamCash",
+        "StreamOrigin",
     ] = Field(..., description="The host to extract the URL from.")
     destination: Annotated[
         str,

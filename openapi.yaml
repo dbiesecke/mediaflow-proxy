@@ -147,6 +147,11 @@ components:
         - Vinovo
         - Vidsonic
         - Vixeo
+        - Byse
+        - ContentSt
+        - Peestream
+        - StreamCash
+        - StreamOrigin
         type: string
         description: The host to extract the URL from.
         title: Host

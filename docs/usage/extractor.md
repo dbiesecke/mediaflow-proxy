@@ -43,6 +43,11 @@ The API uses case-sensitive provider names, such as `VidFast` and `Voe`.
 | `Vixeo` | `vixeo.io` embeds, HLS or MP4 according to player config |
 | `Voe` | |
 | `Aniworld` | Concrete AniWorld episodes, with German Dub before German Sub. |
+| `Byse` | Byse embeds (`/e/<id>`) on `bysezejataos.com` and other Byse domains (e.g. `moflix-stream.link`). Runs the device attestation and proof-of-work captcha server-side. |
+| `ContentSt` | `content.st/e/<id>` and `/v/<id>` embeds, HLS |
+| `Peestream` | `peeplayer.com/e/<id>` embeds, HLS (video + primary audio) |
+| `StreamCash` | `streamcash.to/embed/<id>` embeds, HLS or MP4 |
+| `StreamOrigin` | `embedorigin.cc/e/<id>` embeds, HLS or MP4 |
 | `sx` | SerienStream episodes. VOE first, then Vidoza or Vidmoly in the same language. Streamtape and Doodstream/PlayMogo are blocked. Use `extra_params` to select a supported hoster. |
 
 ### Endpoints

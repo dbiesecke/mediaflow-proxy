@@ -9,7 +9,7 @@ docker run --rm -p 8888:8888 -e API_PASSWORD ghcr.io/dbiesecke/mediaflow-proxy:l
 
 GitHub Actions publishes one image for Linux AMD64 and ARM64. Builds from `main` update `latest`. Each build adds a `sha-<commit>` tag, and a published GitHub release adds its release tag.
 
-For a pinned deployment, select a published tag from the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy). [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds the [SerienStream language selection](#resolve-a-serienstream-episode) required by Buchclub 0.1.55. Use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.8` for the latest versioned SerienStream behavior. The [OpenAPI 3.1.1 contract](../openapi.yaml) documents the options and the signed redirect.
+For a pinned deployment, select a published tag from the [container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy). [Source version 2.4.4](https://github.com/dbiesecke/mediaflow-proxy/tree/2.4.4) adds the [SerienStream language selection](#resolve-a-serienstream-episode) required by Buchclub 0.1.55. Use `ghcr.io/dbiesecke/mediaflow-proxy:2.4.9` for the latest versioned SerienStream behavior. The [OpenAPI 3.1.1 contract](../openapi.yaml) documents the options and the signed redirect.
 
 [Docker workflow](https://github.com/dbiesecke/mediaflow-proxy/actions/workflows/main.yml) · [Container package](https://github.com/dbiesecke/mediaflow-proxy/pkgs/container/mediaflow-proxy)
 
@@ -58,6 +58,11 @@ Add `--data-urlencode 'redirect_stream=true'` for a 302 to verified direct media
 | Vixeo | Use `/extractor/video`. The embed declares the media format. |
 | VidHide on `moflix-stream.click` | Use `/extractor/video.m3u8`. The proxy removes the PNG wrapper from MPEG-TS segments. |
 | FileMoon-compatible `moflix-stream.link` | Pass `host=FileMoon` for the `/e/<id>` player. |
+| Byse | Use `host=Byse` with a Byse embed (`bysezejataos.com/e/<id>` or any domain running the Byse frontend). Extraction solves the player's device attestation and proof-of-work captcha server-side; the first extraction can take a while. |
+| ContentSt | Use `host=ContentSt` with `content.st/e/<id>` (or `/v/<id>`). |
+| Peestream | Use `host=Peestream` with `peeplayer.com/e/<id>`. Plays the video plus the muxed primary audio track. |
+| StreamCash | Use `host=StreamCash` with `streamcash.to/embed/<id>`. |
+| StreamOrigin | Use `host=StreamOrigin` with `embedorigin.cc/e/<id>` (or `streamorigin.cc`). |
 
 Starting with [MediaFlow Proxy 2.4.7](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.7), the `FireStream` extractor resolves relative player media URLs, `Uqload` unpacks packed player pages and returns HLS, and `Vidmoly` accepts embed URLs with or without the `.html` suffix.
 

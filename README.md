@@ -14,6 +14,8 @@ MediaFlow Proxy is a streaming proxy for HTTP(S), HLS (M3U8), and MPEG-DASH—in
 docker run -p 8888:8888 -e API_PASSWORD=your_password ghcr.io/dbiesecke/mediaflow-proxy:latest
 ```
 
+[MediaFlow Proxy 2.4.9](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.9) adds extractors for Byse, ContentSt, Peestream, StreamCash and StreamOrigin.
+
 [MediaFlow Proxy 2.4.8](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.8) carries the confirmed SerienStream language in the encrypted playback token.
 
 [MediaFlow Proxy 2.4.7](https://github.com/dbiesecke/mediaflow-proxy/releases/tag/2.4.7) fixes FireStream relative player media URLs and Uqload packed-player extraction, and accepts Vidmoly embed URLs without the `.html` suffix.
@@ -30,7 +32,7 @@ Swagger UI (`/docs`), ReDoc (`/redoc`), and the OpenAPI schema (`/openapi.json`)
 - Xtream Codes API proxy, Acestream, Telegram (MTProto) streaming  
 - Optional GPU transcoding (fMP4 H.264/AAC), pre-buffering, segment skip, stream transformers  
 - Redis-backed rate limiting, encrypted URL generation, reverse-proxy–friendly forwarded headers
-- Video extractors for FireStream, Vidsonic, Veev, GUpload, VOE, Vinovo, Vixeo, and VidHide on `moflix-stream.click`. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
+- Video extractors for FireStream, Vidsonic, Veev, GUpload, VOE, Vinovo, Vixeo, VidHide on `moflix-stream.click`, and Byse, ContentSt, Peestream, StreamCash, StreamOrigin. See the [Vinovo example for ffprobe](docs/usage.md#probe-a-vinovo-video-with-ffprobe). The URL generator defaults to HLS for GUpload.
 - AniWorld episode URLs via `host=Aniworld`, with German Dub before German Sub. Playback redirects prefer verified direct media and fall back to MediaFlow. See the [AniWorld example](docs/usage.md#resolve-an-aniworld-episode) and [Extractor OpenAPI schema](openapi.yaml).
 - SerienStream episode URLs via `host=sx`, with ordered hoster selection and optional German audio or subtitle selection. Signed redirects confirm the selected language group. The VOE parser accepts inline setup scripts between the player payload and loader. See the [episode and ffprobe examples](docs/usage.md#resolve-a-serienstream-episode).
 
