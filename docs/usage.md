@@ -112,7 +112,7 @@ For Buchclub, sign `/extractor/video` through `/generate_url` with the episode a
 }
 ```
 
-`providers` is an ordered, nonempty list of allowed hosters. It replaces the single `provider` option. `language` accepts `de` for German audio, `de-sub` for German subtitles, or `de-preferred` to select German subtitles only when the allowed hosters carry no German audio. Extraction retries stay within the selected language group. The signed playback redirect includes the confirmed language group as `sx_language` (`de` or `de-sub`) inside its encrypted playback token. This reflects the episode's source label. See the [OpenAPI contract](../openapi.yaml).
+`providers` is an ordered, nonempty list of allowed hosters. It replaces the single `provider` option. `language` accepts `de` for German audio, `de-sub` for German subtitles, or `de-preferred` to select German subtitles only when the allowed hosters carry no German audio. **When omitted, `de-preferred` is used as the default.** Extraction retries stay within the selected language group. The signed playback redirect includes the confirmed language group as `sx_language` (`de` or `de-sub`) inside its encrypted playback token. This reflects the episode's source label. See the [OpenAPI contract](../openapi.yaml).
 
 The VOE extractor supports player pages with an inline setup script between the JSON payload and the same-origin loader.
 

@@ -130,17 +130,18 @@ class SxExtractor(BaseExtractor):
                 raise ExtractorError(
                     f"SerienStream: {'requested provider ' + wanted if wanted else 'supported hoster'} missing"
                 )
-            if language is not None:
-                selected_language = language
-                if language == "de-preferred":
-                    selected_language = "de" if any(_german_language(row) == "de" for _, row in rows) else "de-sub"
+            # Default to German-preferred when no language is specified
+            effective_language = language if language is not None else "de-preferred"
+            if effective_language == "de-preferred":
+                selected_language = "de" if any(_german_language(row) == "de" for _, row in rows) else "de-sub"
+                # Filter to German language rows; if none match, fall back to all rows (no language info available)
+                german_rows = [(name, row) for name, row in rows if _german_language(row) == selected_language]
+                rows = german_rows if german_rows else rows
+            else:
+                selected_language = effective_language
                 rows = [(name, row) for name, row in rows if _german_language(row) == selected_language]
                 if not rows:
                     raise ExtractorError("SerienStream: no eligible hoster has the requested language")
-            else:
-                first_language = _language(rows[0][1])
-                if first_language:
-                    rows = [(name, row) for name, row in rows if _language(row) == first_language]
             candidates = [(name, row) for name, row in rows if not endpoint or SX_PROVIDERS[name][1] == endpoint]
             if not candidates:
                 raise ExtractorError("SerienStream: no hoster offers the requested format for this selection")
@@ -155,8 +156,8 @@ class SxExtractor(BaseExtractor):
                     if endpoint and result["mediaflow_endpoint"] != endpoint:
                         raise ExtractorError("Player returned a different format")
                     await player.check_destination(result["destination_url"])
-                    if language is not None:
-                        result["sx_language"] = selected_language
+                    # Always include sx_language in the result for token signing
+                    result["sx_language"] = selected_language
                     return result
                 except ExtractorError as exc:
                     errors.append(f"{name}: {exc}")

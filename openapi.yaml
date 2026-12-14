@@ -213,7 +213,8 @@ components:
               language:
                 type: string
                 enum: [de, de-sub, de-preferred]
-                description: sx only. With de-preferred, use German subtitles only when eligible hosters offer no German audio.
+                default: de-preferred
+                description: sx only. With de-preferred, use German subtitles only when eligible hosters offer no German audio. Defaults to de-preferred.
               providers:
                 type: array
                 items:
